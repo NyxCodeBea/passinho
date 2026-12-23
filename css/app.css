@@ -104,3 +104,14 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 .vaga{vertical-align:middle}
 .tab .grade{max-width:262px;gap:5px}.tab .cel{border-radius:15px}.tab .fala{min-height:84px}.tab .fala .masc{width:84px}.tab .rola{gap:11px}.tab .fita{min-height:56px}
 @media(max-height:600px){.tab .grade{max-width:216px}.tab .fala .masc{width:66px}.tab .fala{min-height:66px}}
+/* joguinho */
+.nav{grid-template-columns:repeat(5,minmax(0,1fr))}.nav button{font-size:12px}
+@media(max-width:350px){.nav{margin-left:6px;margin-right:6px;padding:5px 3px}.nav button{font-size:10.5px}}
+.tab .grade{grid-template-columns:repeat(var(--w),1fr);max-width:calc(var(--w)*clamp(42px,(100dvh - 482px)/var(--h),74px))}
+.tab .cel{border-radius:22%}
+.cur{width:5px;height:38px;border-radius:3px;background:var(--rosa);animation:pisca 1s steps(2) infinite}@keyframes pisca{50%{opacity:.25}}
+.niveis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.niveis button{min-height:58px;border-radius:18px;background:#F1ECFA;color:var(--mut);font:700 20px/1.1 var(--fd);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.niveis .feito{background:#FFE1EC;color:#7A2450}.niveis .vez{background:var(--vio);color:#fff;box-shadow:0 4px 0 var(--deep)}
+.niveis span{font-size:12px;line-height:14px;min-height:14px;color:#A86400;letter-spacing:1px}.niveis .vez span,.niveis button:disabled span{display:none}.niveis u{text-decoration:none;color:#E3B9CB}
+.tresest{display:flex;gap:2px;margin-bottom:2px}.tresest i{opacity:.22;filter:grayscale(1)}.tresest .ok{opacity:1;filter:none}

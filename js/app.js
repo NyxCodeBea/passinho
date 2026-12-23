@@ -1,10 +1,11 @@
 import { FASES, SEMANAS, MESES, NOMES, ULTIMA, ETAPA } from './fases.js';
-import { E, salvar, dia, sequencia, semana, proximaFase, paraRevisar, marcarErro, marcarAcerto } from './estado.js';
+import { E, salvar, dia, sequencia, semana, proximaFase, paraRevisar, marcarErro, marcarAcerto, jogadasHoje, venceuNivel } from './estado.js';
+import { MUNDOS, POR_DIA, mundoDe, nivel, andar, estrelas } from './jogo.js';
 import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
 import * as py from './python.js';
 import { mascote } from './mascote.js';
-const VERSAO = '1.0.0';
+const VERSAO = '1.1.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -12,6 +13,7 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
 const svg = (d, x = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${x}>${d}</svg>`;
 const I = {
   fogo: '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2C16 8 23 11 23 18C23 23 19 26 14 26C9 26 5 23 5 18C5 14 8 12 9 8C11 9 12 11 12 13C14 10 14.5 6 14 2Z" fill="#FF8A3D"/><path d="M14 14C15 17 18 18 18 21C18 24 16 25 14 25C12 25 10 24 10 21C10 19 12 17 14 14Z" fill="#FFD25E"/></svg>',
+  astro: '<svg class="fr" viewBox="0 0 28 28" role="img" aria-label="Estrela"><path d="M14 3L17.3 10L25 11L19.4 16.3L20.8 24L14 20.2L7.2 24L8.6 16.3L3 11L10.7 10Z" fill="#FFC24B" stroke="#FFC24B" stroke-width="2.5" stroke-linejoin="round"/></svg>',
   estrela: '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3L17.3 10L25 11L19.4 16.3L20.8 24L14 20.2L7.2 24L8.6 16.3L3 11L10.7 10Z" fill="#FFC24B" stroke="#FFC24B" stroke-width="2.5" stroke-linejoin="round"/></svg>',
   rever: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#F0659D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 14A9 9 0 1 1 20 7.3M21.5 2V9H14.5"/></svg>',
   maca: '<svg class="fr" viewBox="0 0 28 28" role="img" aria-label="Maçã"><path d="M14 9C11 6 4 7 4 14C4 20 8 25 11 25C12.5 25 13 24.3 14 24.3C15 24.3 15.500 25 17 25C20 25 24 20 24 14C24 7 17 6 14 9Z" fill="#F0476F"/><path d="M14 9C14 6 15 4 17 2.500" stroke="#7A4A2A" stroke-width="2.200" stroke-linecap="round" fill="none"/><path d="M16 6C18 3 21 3 23 4C22 7 19 8 16 6Z" fill="#35B58A"/><path d="M7.500 13C7.800 11.500 9 10.500 10.500 10.500" stroke="#FFC4D0" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
@@ -35,9 +37,9 @@ function fechar() { folha.innerHTML = ''; app.inert = false; volta?.isConnected 
 addEventListener('keydown', e => { if (e.key === 'Escape' && folha.innerHTML) fechar(); });
 
 // ---------- menu ----------
-const MENU = [['hoje', 'Hoje', '<path d="M4 11L12 4L20 11V19A1.500 1.500 0 0 1 18.500 20.500H5.500A1.500 1.500 0 0 1 4 19Z"/><path d="M10 20V15H14V20"/>'], ['trilha', 'Trilha', '<circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500H15A3.500 3.500 0 0 0 15 12H9A3.500 3.500 0 0 1 9 5.500H15.500"/>'], ['programas', 'Programas', '<path d="M8 7L3 12L8 17M16 7L21 12L16 17"/>'], ['ajustes', 'Ajustes', '<path d="M4 7H12M19 7H20M4 17H5M12 17H20"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>']];
+const MENU = [['hoje', 'Hoje', '<path d="M4 11L12 4L20 11V19A1.500 1.500 0 0 1 18.500 20.500H5.500A1.500 1.500 0 0 1 4 19Z"/><path d="M10 20V15H14V20"/>'], ['trilha', 'Trilha', '<circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500H15A3.500 3.500 0 0 0 15 12H9A3.500 3.500 0 0 1 9 5.500H15.500"/>'], ['jogo', 'Jogar', '<path d="M12 8C9 5 4 6 4 12.5C4 17.500 7.500 21 10 21C11 21 11.300 20.500 12 20.500C12.700 20.500 13 21 14 21C16.500 21 20 17.500 20 12.500C20 6 15 5 12 8Z"/><path d="M12 8C12 5.500 13 4 14.500 3"/>'], ['programas', 'Programas', '<path d="M8 7L3 12L8 17M16 7L21 12L16 17"/>'], ['ajustes', 'Ajustes', '<path d="M4 7H12M19 7H20M4 17H5M12 17H20"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>']];
 const nav = () => `<nav class="nav" aria-label="Menu">${MENU.map(([k, n, d]) => `<button data-a="ir:${k}" ${aba === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${n}</button>`).join('')}</nav>`;
-const TELAS = { hoje, trilha, programas, ajustes };
+const TELAS = { hoje, trilha, jogo: menuJogo, programas, ajustes };
 function ir(k) { S = null; prog = null; aba = k; TELAS[k](); }
 
 // ---------- começo ----------
@@ -133,8 +135,9 @@ const CORPO = {
   ordem: () => `<div class="lista">${T.ordem.map((v, i) => `<button class="op ${e.mono ? 'mono' : ''} ${T.ok ? 'certa' : ''}" data-a="trocar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(e.itens[v])}</span></button>`).join('')}</div>${T.ok ? '' : '<p class="dica">Toque em dois para trocar de lugar</p>'}`,
   caminho: () => {
     const [px, py_] = T.pos || e.ini, cel = [];
-    for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) { const eu = x === px && y === py_, m = x === e.fim[0] && y === e.fim[1], p = e.pedras.some(q => q[0] === x && q[1] === y); cel.push(`<div class="cel">${eu ? mascote(T.ok ? 'cabecaFeliz' : 'cabeca') : m ? I.maca : p ? I.pedra : ''}</div>`); }
-    return `<div class="grade" style="grid-template-columns:repeat(${e.w},1fr)">${cel.join('')}</div><div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
+    for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) { const eu = x === px && y === py_, m = x === e.fim[0] && y === e.fim[1], p = e.pedras.some(q => q[0] === x && q[1] === y), s = (e.estrelas || []).findIndex(q => q[0] === x && q[1] === y); cel.push(`<div class="cel">${eu ? mascote(T.ok ? 'cabecaFeliz' : 'cabeca') : m ? I.maca : p ? I.pedra : s >= 0 && !T.pegas?.has(s) ? I.astro : ''}</div>`); }
+    const cur = T.cur < T.cmds.length && !T.anda && !T.ok ? T.cur : -1;
+    return `<div class="grade" style="--w:${e.w};--h:${e.h}">${cel.join('')}</div><div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `${i === cur ? '<i class="cur"></i>' : ''}<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${e.exato && !T.ok ? `<p class="dica">${T.cmds.length} de ${e.max} ordens</p>` : ''}${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
   },
   completar: () => { let v = -1; return `<div class="cod">${e.partes.map(p => p === null ? (v++, `<button class="vaga ${T.vagas[v] === null ? '' : 'cheia'}" data-a="vaga:${v}" aria-label="${T.vagas[v] === null ? 'Espaço vazio' : 'Tirar ' + esc(e.pecas[T.vagas[v]])}" ${semResposta()}>${T.vagas[v] === null ? '' : esc(e.pecas[T.vagas[v]])}</button>`) : esc(p)).join('')}</div>${T.ok ? '' : `<div class="pecas">${T.banco.map(i => `<button data-a="peca:${i}" ${T.vagas.includes(i) ? 'disabled' : ''}>${esc(e.pecas[i])}</button>`).join('')}</div>`}`; },
   codigo: () => `<div class="card some">${rico(e.enunciado)}</div>${editor(T.cod, e.linhas || 3)}`,
@@ -153,11 +156,11 @@ const tecla = (_, b) => { const t = $('#cod'); t.focus({ preventScroll: true });
 
 function desenhar(novo) {
   const y = novo ? 0 : app.querySelector('.rola')?.scrollTop || 0, conv = e.t === 'conversa', rodar = e.t === 'codigo', foco = novo ? null : document.activeElement?.dataset?.a;
-  const pct = Math.round(100 * (S.pos + (T.ok ? 1 : 0)) / S.fila.length);
-  const fala = `<div class="fala ${rodar ? 'some' : ''}">${mascote(T.pose)}<div class="bolha" role="status">${T.revendo && T.fala === e.fala ? '<span class="s mut">Vamos rever</span><br>' : ''}${T.bruto ? `<b style="font:700 22px/1.3 var(--fd);white-space:pre-wrap">${esc(T.bruto)}</b><br>` : ''}${rico(T.fala)}</div></div>`;
-  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="Sair da fase">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.pos + 1} de ${S.fila.length}</b></div>
+  const pct = S.jogo ? Math.min(100, 100 * jogadasHoje() / POR_DIA) : Math.round(100 * (S.pos + (T.ok ? 1 : 0)) / S.fila.length);
+  const fala = `<div class="fala ${rodar ? 'some' : ''}">${mascote(T.pose)}<div class="bolha" role="status">${T.revendo && T.fala === e.fala ? '<span class="s mut">Vamos rever</span><br>' : ''}${T.bruto ? `<b style="font:700 22px/1.3 var(--fd);white-space:pre-wrap">${esc(T.bruto)}</b><br>` : ''}${T.ganhou ? `<span class="tresest" role="img" aria-label="${T.ganhou} de 3 estrelas">${[1, 2, 3].map(k => `<i class="${k <= T.ganhou ? 'ok' : ''}">${I.estrela}</i>`).join('')}</span>` : ''}${rico(T.fala)}</div></div>`;
+  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="${S.jogo ? 'Sair do jogo' : 'Sair da fase'}">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.jogo ? 'Nível ' + S.jogo : `${S.pos + 1} de ${S.fila.length}`}</b></div>
   <h1 class="tit" tabindex="-1">${esc(e.titulo)}</h1>${rodar ? CORPO.codigo() + fala : fala + CORPO[e.t]()}</main>
-  <div class="pe ${T.ok ? '' : 'dois'}">${T.ok ? '<button class="btn" data-a="segue">Continuar</button>' : conv ? '<button class="btn rosa" data-a="outro">Como?</button><button class="btn" data-a="segue">Entendi</button>' : `<button class="btn rosa" data-a="pista">Pista</button><button class="btn" data-a="testar" ${pronto() ? '' : 'disabled'}>${T.roda ? 'Rodando...' : rodar ? 'Rodar' : 'Testar'}</button>`}</div></div>`, ACOES, novo);
+  <div class="pe ${T.ok ? '' : 'dois'}">${T.ok ? '<button class="btn" data-a="segue">' + (S.jogo ? 'Próximo nível' : 'Continuar') + '</button>' : conv ? '<button class="btn rosa" data-a="outro">Como?</button><button class="btn" data-a="segue">Entendi</button>' : `<button class="btn rosa" data-a="pista">Pista</button><button class="btn" data-a="testar" ${pronto() ? '' : 'disabled'}>${T.roda ? 'Rodando...' : rodar ? 'Rodar' : 'Testar'}</button>`}</div></div>`, ACOES, novo);
   const r = app.querySelector('.rola'); r.scrollTop = y;
   if (rodar) ligarEditor(v => { T.cod = v; });
   if (foco) app.querySelector(`[data-a="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
@@ -177,13 +180,13 @@ function acerto(bruto) {
 const VEZ = ['Quase! Olhe com calma e tente de novo.', 'Ainda não. Que tal uma pista?', 'Está difícil? Toque em Pista que eu ajudo.'];
 const quase = () => VEZ[Math.min(T.falhas, 2)];
 const ACOES = {
-  sair: sairPartida, tecla,
-  segue: () => { S.pos++; guardarPasso(); etapa(); },
+  sair: () => S.jogo ? ir('jogo') : sairPartida(), tecla,
+  segue: () => { if (S.jogo) return seguirJogo(); S.pos++; guardarPasso(); etapa(); },
   outro: () => ajuda(true), pista: () => ajuda(false),
   marcar: i => { T.sel = +i; T.errou = undefined; desenhar(); },
   trocar: i => { i = +i; if (T.sel === undefined) T.sel = i; else { [T.ordem[i], T.ordem[T.sel]] = [T.ordem[T.sel], T.ordem[i]]; T.sel = undefined; } desenhar(); },
-  por: c => { if (T.cmds.length >= e.max) { T.fala = `Cabem só ${e.max} ordens. Toque em uma para tirar.`; } else T.cmds.push(c); T.pos = null; T.bug = undefined; desenhar(); },
-  tirar: i => { T.cmds.splice(+i, 1); T.pos = null; T.bug = undefined; desenhar(); },
+  por: c => { if (T.cmds.length >= e.max) { T.fala = `Cabem só ${e.max} ordens. Toque em uma para tirar.`; } else { const q = T.cur ?? T.cmds.length; T.cmds.splice(q, 0, c); T.cur = q + 1 < T.cmds.length ? q + 1 : undefined; } T.pos = null; T.pegas = null; T.bug = undefined; desenhar(); },
+  tirar: i => { T.cmds.splice(+i, 1); T.cur = +i < T.cmds.length ? +i : undefined; T.pos = null; T.pegas = null; T.bug = undefined; desenhar(); },
   peca: i => { T.vagas[T.vagas.indexOf(null)] = +i; desenhar(); }, vaga: i => { T.vagas[+i] = null; desenhar(); },
   testar: () => TESTE[e.t](),
 };
@@ -193,17 +196,15 @@ const TESTE = {
   ordem: () => { T.sel = undefined; const i = T.ordem.findIndex((v, k) => e.itens[v] !== e.itens[k]); i < 0 ? acerto() : falha(`Quase! Olhe o passo ${i + 1}. Dá para fazer isso agora?`); },
   completar: () => { if (T.vagas.every((v, i) => e.pecas[v] === e.certo[i])) return acerto(); falha(quase()); },
   caminho: async () => {
-    const t = T; let [x, y] = e.ini; t.anda = true; t.pos = [x, y]; t.bug = undefined; let msg = '';
-    for (let i = 0; i < t.cmds.length; i++) {
-      t.agora = i; const c = t.cmds[i], nx = x + (c === 'D') - (c === 'E'), ny = y + (c === 'B') - (c === 'C');
-      const fora = nx < 0 || ny < 0 || nx >= e.w || ny >= e.h, pedra = e.pedras.some(p => p[0] === nx && p[1] === ny);
-      if (fora || pedra) { t.bug = i; msg = `${fora ? 'Opa, eu ia sair do tabuleiro' : 'Ai, bati na pedra'} na ordem ${i + 1}!`; desenhar(); await pausa(500); break; }
-      [x, y] = [nx, ny]; t.pos = [x, y]; desenhar(); await pausa(380); if (T !== t || !S) return;
+    const t = T, r = andar(e, t.cmds), ritmo = S.jogo ? 260 : 380; Object.assign(t, { anda: true, pos: [...e.ini], bug: undefined, cur: undefined, pegas: new Set() });
+    for (let i = 0; i < r.passos.length; i++) {
+      t.agora = i; t.pos = r.passos[i]; (e.estrelas || []).forEach((q, k) => { if (q[0] === t.pos[0] && q[1] === t.pos[1]) t.pegas.add(k); });
+      desenhar(); await pausa(ritmo); if (T !== t || !S) return;
     }
-    if (T !== t || !S) return;
+    if (r.bate !== undefined) { t.agora = undefined; t.bug = r.bate; desenhar(); await pausa(450); if (T !== t || !S) return; }
     t.anda = false; t.agora = undefined;
-    if (!msg && x === e.fim[0] && y === e.fim[1]) return acerto();
-    falha(msg || 'Parei antes da maçã. Que ordem está faltando ou sobrando?');
+    if (r.ok) { if (S.jogo) { t.ganhou = estrelas(e, t.cmds.length); venceuNivel(S.jogo, t.ganhou); } return acerto(); }
+    falha(r.bate !== undefined ? `${r.por === 'fora' ? 'Opa, eu ia sair do tabuleiro' : 'Ai, bati na pedra'} na ordem ${r.bate + 1}!` : r.chegou ? 'Cheguei à maçã, mas ficou estrela para trás!' : 'Parei antes da maçã. Que ordem está faltando ou sobrando?');
   },
   codigo: async () => {
     const t = T; $('#cod')?.blur(); if (!t.cod.trim()) { t.fala = 'Ainda não há código. Escreva algo primeiro!'; return desenhar(); }
@@ -220,6 +221,33 @@ const TESTE = {
   },
 };
 
+// ---------- joguinho da maçã ----------
+const aberto = n => !!E().feitas[mundoDe(n) + 1];
+function menuJogo() {
+  const j = E().jogo, n = j.n + 1, hj = jogadasHoje(), abre = aberto(n), cheio = hj >= POR_DIA, w = mundoDe(n);
+  const fala = !E().feitas[1] ? 'Termine a fase 1 da trilha e venha brincar comigo!' : cheio ? 'Dez níveis hoje! Amanhã tem mais dez.' : !abre ? 'Você fez todos os níveis abertos! Avance na trilha para abrir mais.' : hj ? 'Mais uma maçã?' : 'Estou com fome! Vamos?';
+  const mundos = MUNDOS.map((m, i) => {
+    const livre = !!E().feitas[i + 1];
+    return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${m.nome}</h2><p class="mut s">${livre ? m.diz : 'Abre com a fase ' + (i + 1) + ' da trilha'}</p></div>${livre ? '' : I.cadeado}</div>${livre ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = i * 10 + q + 1, est = j.est[k] || 0, feito = k <= j.n; return `<button data-a="nivel:${k}" class="${feito ? 'feito' : k === n ? 'vez' : ''}" ${feito || (k === n && !cheio) ? '' : 'disabled'} aria-label="Nível ${k}${feito ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${feito ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ''}</span></button>`; }).join('')}</div>` : ''}</section>`;
+  });
+  const ordem = [w, ...MUNDOS.keys()].filter((x, i, a) => a.indexOf(x) === i);
+  pintar(`<div class="tela f2"><main class="rola"><div class="lin"><h1 tabindex="-1" style="font-size:28px">Joguinho</h1><div class="fogo" role="img" aria-label="${hj} de ${POR_DIA} níveis novos hoje">${I.maca.replace('class="fr"', 'width="26" height="26"')}${hj} de ${POR_DIA}</div></div>
+  <div class="fala">${mascote(cheio ? 'festa' : 'oi', 'vivo')}<div class="bolha">${fala}</div></div>
+  ${!E().feitas[1] || (!abre && !cheio) ? '<button class="btn" data-a="ir:trilha">Ir para a trilha</button>' : cheio ? '' : `<button class="btn" data-a="nivel:${n}">Jogar o nível ${n}</button>`}
+  ${j.n ? '<p class="dica s">Os níveis feitos podem ser repetidos à vontade</p>' : ''}${ordem.map(i => mundos[i]).join('')}</main>${nav()}</div>`, { ir, nivel: k => jogarNivel(+k) });
+}
+function jogarNivel(n) {
+  const j = E().jogo;
+  if (n > j.n && (n !== j.n + 1 || !aberto(n) || jogadasHoje() >= POR_DIA)) return ir('jogo');
+  prog = null; aba = 'jogo'; e = nivel(n); S = { jogo: n, fase: 0, fila: ['jogo'], pos: 0, erros: {}, extra: {} };
+  T = { fala: e.fala, pose: 'pensa', falhas: 0, pistas: 0, ok: false, cmds: [...(e.cmds || [])] }; desenhar(true);
+}
+function seguirJogo() {
+  const n = S.jogo + 1, j = E().jogo;
+  if (n <= j.n || (aberto(n) && jogadasHoje() < POR_DIA)) return jogarNivel(n);
+  ir('jogo');
+}
+
 // ---------- ajuda ----------
 function contexto() {
   const p = [`Etapa: ${e.titulo}. ${e.fala || ''} ${e.enunciado || ''}`];
@@ -228,7 +256,7 @@ function contexto() {
   if (e.t === 'erro') p.push(`Passos: ${e.itens.join(' | ')}. O errado é: ${e.itens[e.certo]}.`);
   if (e.t === 'ordem') p.push(`Ordem certa: ${e.itens.join(' > ')}. Ordem dela agora: ${T.ordem.map(i => e.itens[i]).join(' > ')}.`);
   if (e.t === 'completar') p.push(`Linha com espaços: ${e.partes.map(x => x ?? '___').join('')}. Peças certas, na ordem: ${e.certo.join('  ')}.`);
-  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.`);
+  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.` + (e.estrelas?.length ? ` Antes da maçã precisa passar nas estrelas: ${e.estrelas.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ')}.` : '') + (e.sol ? ` Um caminho certo: ${e.sol.map(c => SETA[c][0]).join(', ')}. Máximo de ordens: ${e.max}.` : ''));
   if (e.t === 'codigo') p.push(`Uma solução possível:\n${e.solucao}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>\n` + (T.r ? `Resultado: ${T.r.tipo === 'ok' ? 'mostrou ' + JSON.stringify(T.r.saida.slice(0, 300)) : T.r.detalhe}` : 'Ela ainda não rodou.'));
   return p.join('\n');
 }
@@ -331,6 +359,8 @@ nuvem.aoSincronizar(novo => {
 const vv = window.visualViewport; // a tela encolhe junto com o teclado do iPhone
 if (vv) { const f = () => { const k = innerHeight - vv.height > 120; document.documentElement.style.setProperty('--alt', k ? vv.height + 'px' : '100dvh'); if (k) scrollTo(0, 0); }; vv.addEventListener('resize', f); }
 addEventListener('pagehide', guardarPasso);
+// No ícone da tela inicial, o iPhone às vezes já desconta a barra: evita somar o espaço de baixo duas vezes.
+if (navigator.standalone && screen.height - innerHeight > 20 && innerHeight > innerWidth) document.documentElement.style.setProperty('--sb', '0px');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && E().nome && app.querySelector('.nav')) hoje(); });
 E().nome ? hoje() : comeco();
 nuvem.sincronizar();
