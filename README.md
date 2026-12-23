@@ -1,6 +1,14 @@
 # Passinho
 
-App pessoal para aprender lógica e Python do zero, um passo por dia.
+App pessoal para aprender lógica e Python do zero, um passo por dia, em uma trilha de fases.
 
-Nesta fase há só a página de teste, que verifica se o Python roda bem no iPhone.
-O Python no navegador é o [Pyodide](https://pyodide.org) (licença MPL-2.0), guardado em `vendor/pyodide`.
+- `js/fases.js`: o conteúdo das fases. Para criar uma fase nova, acrescente em `FASES`.
+- `js/app.js`: telas. `js/estado.js`: progresso e revisão (1, 3 e 7 dias).
+- `js/nuvem.js`: login e sincronização (Supabase, tabela `passinho_progress`, protegida por conta).
+- `js/professora.js`: explicações com o Gemini. A chave fica só no aparelho, nunca neste repositório.
+- `js/python.js` e `js/python-worker.js`: rodam o Python no navegador com o [Pyodide](https://pyodide.org) (MPL-2.0), guardado em `vendor/`.
+- `sw.js`: funcionamento sem internet. Só mexe em caches que começam com `passinho-`.
+
+Ao publicar uma mudança, suba `VERSAO` em `js/app.js` e em `sw.js`.
+
+Fontes: Baloo 2, Nunito e JetBrains Mono (SIL Open Font License).

@@ -1,7 +1,7 @@
 // Roda Python fora da tela principal, para o app nunca travar.
-import { loadPyodide } from './vendor/pyodide/pyodide.mjs';
+import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
 
-const BASE = new URL('./vendor/pyodide/', import.meta.url).href;
+const BASE = new URL('../vendor/pyodide/', import.meta.url).href;
 const SETUP = `
 import sys, io, ast, builtins, traceback
 class _Parou(BaseException): pass
