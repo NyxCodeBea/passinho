@@ -48,6 +48,9 @@ const pronto = (async () => {
   const py = await loadPyodide({ indexURL: BASE });
   py.runPython(SETUP);
   rodar = py.globals.get('_rodar');
+  // O código que a aluna escreve (ou cola de algum lugar) não alcança a internet nem o que está guardado no aparelho.
+  for (const n of ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'indexedDB', 'caches', 'BroadcastChannel', 'Worker', 'SharedWorker', 'importScripts', 'navigator'])
+    for (let o = self; o; o = Object.getPrototypeOf(o)) if (Object.hasOwn(o, n)) { try { Object.defineProperty(o, n, { value: undefined, writable: false, configurable: false }); } catch {} }
   return py.runPython('sys.version.split()[0]');
 })();
 pronto.then(v => postMessage({ pronto: true, versao: v }), e => postMessage({ falhou: String(e) }));

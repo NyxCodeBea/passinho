@@ -3,9 +3,12 @@ import { E, salvar, dia, sequencia, semana, proximaFase, paraRevisar, marcarErro
 import { MUNDOS, POR_DIA, TOTAL, mundoDe, nivel, andar, estrelas } from './jogo.js';
 import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
+import * as cofre from './cofre.js';
 import * as py from './python.js';
 import { mascote } from './mascote.js';
-const VERSAO = '1.3.1';
+// Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
+if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
+const VERSAO = '1.4.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -364,19 +367,45 @@ function opcoesPrograma() {
   $('#ft').onsubmit = ev => { ev.preventDefault(); g.t = $('#tit').value.trim() || g.t; guardarPrograma(g.id, g.t, g.c); fechar(); telaPrograma(); };
 }
 
+// ---------- chave da professora ----------
+const SITE_CHAVE = 'https://aistudio.google.com/apikey';
+const TIRAR = '<button class="peq" data-a="semchave" style="background:#FFE7F0;color:#7A2450">Apagar a chave</button>';
+const SENHA = '<form id="fs"><label class="campo">Senha da conta<input id="senha2" type="password" autocomplete="current-password" required></label><p id="ek" class="erro" role="alert"></p><button class="btn">Ligar à minha conta</button></form>';
+const COLAR = '<form id="fk"><label class="campo">Chave do Gemini<input id="chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p id="ek" class="erro" role="alert"></p><button class="btn">Salvar chave</button></form>';
+function cartaoChave() {
+  const s = cofre.situacao(), resta = `Restam ${prof.restam()} de ${prof.LIMITE} perguntas hoje.`, criar = '<button class="peq" data-a="guia">Como crio a minha?</button>';
+  if (s === 'pronta') return `<p class="bom">Chave ligada à sua conta.</p><p class="mut">${resta} Ela fica criptografada e volta sozinha quando você entra.</p>${TIRAR}`;
+  if (s === 'solta') return `<p class="bom">A professora está funcionando.</p><p class="mut">${resta} Falta um passo: confirme a senha para criptografar a chave e ligar à sua conta.</p>${SENHA}${TIRAR}`;
+  if (s === 'trancada') return `<p class="mut">Sua chave está guardada na conta. Confirme a senha para usar neste aparelho.</p>${SENHA}${TIRAR}`;
+  if (s === 'perdida') return `<p class="mut">Sua senha mudou, e a chave antiga não abre mais. É uma proteção. Cole a chave outra vez ou crie uma nova.</p>${COLAR}${criar}`;
+  return `<p class="mut">A professora explica do seu jeito quando você trava. Para isso, ela usa uma chave grátis do Google, que é só sua.</p>${criar}${COLAR}`;
+}
+function guiaChave() {
+  const passo = (n, t, x) => `<li><i>${n}</i><div><b>${t}</b><span>${x}</span></div></li>`;
+  abrirFolha(`<h2>Criar a minha chave</h2><p>Leva uns 3 minutos e não precisa de cartão.</p><ol class="guia">
+  ${passo(1, 'Abra o site do Google', 'Use o botão roxo aqui embaixo e entre com o seu Gmail.')}
+  ${passo(2, 'Aceite os termos', 'Só aparece na primeira vez. O Google pode já criar uma chave para você.')}
+  ${passo(3, 'Toque em Create API key', 'Quer dizer “criar chave”. Se pedir um nome, escreva Passinho.')}
+  ${passo(4, 'Copie a chave', 'É um texto comprido, de letras e números. Toque em copiar.')}
+  ${passo(5, 'Volte e cole aqui', 'Cole em Chave do Gemini e toque em Salvar chave.')}</ol>
+  <div class="card"><b>Cuide dela como uma senha</b><br>Não mande para ninguém, nem por mensagem. Se o site oferecer plano pago ou pedir cartão, não aceite: a parte grátis basta.</div>
+  <a class="btn elo" href="${SITE_CHAVE}" target="_blank" rel="noopener noreferrer">Abrir o site do Google</a><button class="btn claro" data-a="fechar">Já tenho a chave</button>`);
+}
+
 // ---------- ajustes ----------
 function ajustes(novo) {
   const c = nuvem.conta(); if (!c) return entrada();
   pintar(`<div class="tela f2"><main class="rola"><h1 tabindex="-1" style="font-size:28px">Ajustes</h1>
   <section class="card pilha"><h2 class="sec">Conta na nuvem</h2><p style="overflow-wrap:anywhere"><b>${esc(c.email)}</b></p><p class="mut" id="sit" role="status">${esc(nuvem.situacao())}</p><button class="peq" data-a="sinc">Sincronizar agora</button><button class="peq" data-a="sair" style="background:#FFE7F0;color:#7A2450">Sair da conta</button></section>
-  <section class="card pilha"><h2 class="sec">Professora IA</h2>${prof.temChave() ? `<p class="bom">Chave do Gemini salva.</p><p class="mut">Restam ${prof.restam()} de ${prof.LIMITE} perguntas hoje. A chave fica só neste aparelho.</p><button class="peq" data-a="semchave" style="background:#FFE7F0;color:#7A2450">Tirar a chave</button>`
-    : `<p class="mut">Cole a chave grátis do Gemini para a professora explicar do seu jeito. Ela fica só neste aparelho.</p><form id="fk"><label class="campo">Chave do Gemini<input id="chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p id="ek" class="erro" role="alert"></p><button class="btn">Salvar chave</button></form>`}</section>
+  <section class="card pilha"><h2 class="sec">Professora IA</h2>${cartaoChave()}</section>
   <section class="card"><form id="fn"><h2 class="sec">Nomes</h2><label class="campo">O seu<input id="n1" maxlength="24" value="${esc(E().nome)}"></label><label class="campo">O da mascote<input id="n2" maxlength="24" value="${esc(E().mascote)}" placeholder="Você escolhe na fase 5"></label><button class="peq">Salvar nomes</button><p id="en" class="bom" role="status"></p></form></section>
   <p class="dica s">Passinho ${VERSAO}</p></main>${nav()}</div>`, {
     ir, sinc: () => { const p = nuvem.sincronizar(); $('#sit').textContent = nuvem.situacao(); return p; },
-    sair: () => abrirFolha(`<h2>Sair da conta?</h2><p>Seu progresso fica guardado na nuvem. Neste aparelho, apago o progresso e deixo a chave do Gemini guardada. Se o aparelho não for seu, toque antes em Tirar a chave, nos Ajustes.</p><p id="es" class="erro" role="alert"></p><button class="btn rosa" data-a="sim">Sair da conta</button><button class="btn claro" data-a="fechar">Ficar</button>`, { sim: async (_, b) => { b.disabled = true; b.textContent = 'Guardando tudo...'; try { await nuvem.sair(); entrada(); } catch (x) { if (b.isConnected) { $('#es').textContent = x.message; b.disabled = false; b.textContent = 'Sair da conta'; } } } }), semchave: () => { prof.tirarChave(); ajustes(); } }, novo !== false);
+    sair: () => abrirFolha(`<h2>Sair da conta?</h2><p>Guardo tudo na sua conta e limpo este aparelho. Quando você entrar de novo, volta tudo.</p><p id="es" class="erro" role="alert"></p><button class="btn rosa" data-a="sim">Sair da conta</button><button class="btn claro" data-a="fechar">Ficar</button>`, { sim: async (_, b) => { b.disabled = true; b.textContent = 'Guardando tudo...'; try { await nuvem.sair(); entrada(); } catch (x) { if (b.isConnected) { $('#es').textContent = x.message; b.disabled = false; b.textContent = 'Sair da conta'; } } } }), guia: guiaChave,
+    semchave: () => abrirFolha(`<h2>Apagar a chave?</h2><p>Ela sai da sua conta e de todos os aparelhos. Para usar a professora de novo, você vai precisar colar uma chave.</p><button class="btn rosa" data-a="sim">Apagar a chave</button><button class="btn claro" data-a="fechar">Ficar com ela</button>`, { sim: () => { prof.tirarChave(); fechar(); ajustes(); } }) }, novo !== false);
   const ligar = (id, f) => { const x = $(id); if (x) x.onsubmit = async ev => { ev.preventDefault(); const b = x.querySelector('button'), t = b.textContent; b.disabled = true; b.textContent = 'Um momento...'; await f(); if (b.isConnected) { b.disabled = false; b.textContent = t; } }; };
   ligar('#fk', async () => { $('#ek').textContent = ''; try { await prof.salvarChave($('#chave').value); ajustes(); } catch (x) { if ($('#ek')) $('#ek').textContent = x.message; } });
+  ligar('#fs', async () => { $('#ek').textContent = ''; try { await nuvem.confirmar($('#senha2').value); ajustes(); } catch (x) { if ($('#ek')) $('#ek').textContent = x.message; } });
   ligar('#fn', async () => { const a = $('#n1').value.trim(), b = $('#n2').value.trim(), s = E(); if (a && a !== s.nome) { s.nome = a; s.tsNome = Date.now(); } if (b !== s.mascote) { s.mascote = b; s.tsMasc = Date.now(); } salvar(); $('#en').textContent = 'Nomes salvos!'; });
 }
 
@@ -394,8 +423,13 @@ addEventListener('pagehide', () => nuvem.conta() && guardarPasso());
 // No ícone da tela inicial, o iPhone às vezes já desconta a barra: evita somar o espaço de baixo duas vezes.
 if (navigator.standalone && screen.height - innerHeight > 20 && innerHeight > innerWidth) document.documentElement.style.setProperty('--sb', '0px');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && nuvem.conta() && E().nome && app.querySelector('.nav')) hoje(); });
+await cofre.carregar();
 abrirApp();
 if (nuvem.conta()) nuvem.sincronizar();
-// saiu da conta em outra aba: fecha esta também
-addEventListener('storage', ev => { if (ev.key === 'passinho.nuvem' && !ev.newValue) location.reload(); });
+// saiu ou trocou de conta em outra aba: recarrega esta, para uma conta nunca gravar na outra
+addEventListener('storage', ev => {
+  if (ev.key !== 'passinho.nuvem' || !nuvem.conta()) return;
+  let e = ''; try { e = JSON.parse(ev.newValue)?.email || ''; } catch {}
+  if (e !== nuvem.conta().email) location.reload();
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

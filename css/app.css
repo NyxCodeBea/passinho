@@ -119,3 +119,6 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 .coms{grid-template-columns:repeat(4,minmax(0,1fr))}.coms button{font-size:clamp(11px,3.4vw,14px);background:#6C4F9E}
 .tabcod .grade{max-width:calc(var(--w)*clamp(38px,(100dvh - 640px)/var(--h),58px))}
 .tabcod.digitando .barra{display:none}.tabcod.digitando .grade{max-width:calc(var(--w)*30px);gap:3px}.tabcod.digitando .rola{padding-top:calc(8px + var(--st))}
+
+.guia{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.guia li{display:flex;gap:12px}.guia i{flex:none;width:34px;height:34px;border-radius:50%;background:#FFD3E3;color:#7A2450;font:700 18px/34px var(--fd);text-align:center}.guia b,.guia span{display:block}.guia span{color:var(--mut)}
+.elo{display:flex;align-items:center;justify-content:center;text-decoration:none}

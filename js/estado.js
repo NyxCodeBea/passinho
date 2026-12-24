@@ -1,6 +1,6 @@
 // Progresso: guardado na hora no aparelho e, com login, também na nuvem (nuvem.js).
 const K = 'passinho.v1';
-const vazio = () => ({ v: 1, nome: '', mascote: '', tsNome: 0, tsMasc: 0, feitas: {}, dias: {}, rev: {}, programas: {}, passo: null, tsPasso: 0, jogo: { n: 0, est: {}, dia: '', hoje: 0 } });
+const vazio = () => ({ v: 1, nome: '', mascote: '', tsNome: 0, tsMasc: 0, feitas: {}, dias: {}, rev: {}, programas: {}, chave: '', tsChave: 0, passo: null, tsPasso: 0, jogo: { n: 0, est: {}, dia: '', hoje: 0 } });
 let st = vazio();
 try { const s = JSON.parse(localStorage.getItem(K)); if (s && s.v === 1) st = { ...vazio(), ...s }; } catch {}
 const ouvintes = [];
@@ -12,7 +12,7 @@ export function salvar() { gravar(); ouvintes.forEach(f => f()); }
 export function trocar(novo) { st = { ...vazio(), ...novo }; gravar(); }
 
 // Apaga tudo o que é do Passinho neste aparelho (e só dele: os outros apps ficam no mesmo endereço).
-// ficam: nomes que não são apagados (ao sair, a chave do Gemini continua; se outra conta entrar, some tudo)
+// ficam: nomes que não são apagados.
 export function limpar(ficam = []) {
   st = vazio();
   try { Object.keys(localStorage).filter(k => k.startsWith('passinho.') && !ficam.includes(k)).forEach(k => localStorage.removeItem(k)); } catch {}
@@ -49,7 +49,7 @@ export function juntar(a, b) {
   const jd = ja.dia === jb.dia ? { dia: ja.dia, hoje: Math.max(ja.hoje, jb.hoje) } : ja.dia > jb.dia ? { dia: ja.dia, hoje: ja.hoje } : { dia: jb.dia, hoje: jb.hoje };
   o.jogo = { n: Math.max(ja.n, jb.n), est, ...jd };
   const recente = (campo, ts) => { const s = (b[ts] || 0) > (a[ts] || 0) ? b : a; o[campo] = s[campo]; o[ts] = s[ts]; };
-  recente('nome', 'tsNome'); recente('mascote', 'tsMasc'); recente('passo', 'tsPasso');
+  recente('nome', 'tsNome'); recente('mascote', 'tsMasc'); recente('passo', 'tsPasso'); recente('chave', 'tsChave');
   if (o.passo && o.passo.fase && o.feitas[o.passo.fase] && !(o.passo.denovo)) o.passo = null;
   return o;
 }

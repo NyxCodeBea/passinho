@@ -1,5 +1,6 @@
 // Conta e sincronização (Supabase). A chave abaixo é PÚBLICA e pode ficar no código:
 // quem protege os dados é a regra do banco, em que cada conta só lê e grava a própria linha.
+import * as cofre from './cofre.js';
 import { E, trocar, juntar, aoSalvar, dia, limpar } from './estado.js';
 const URL_ = 'https://hxskchxnljvkictkpgih.supabase.co';
 const PUB = 'sb_publishable_kW43IRyYvWK1XbEkf2377Q_8sEGq1aX';
@@ -25,7 +26,7 @@ async function ficha() {
   if (r.ok) { abrirSessao(await r.json()); return sess.a; }
   if (r.status === 400 || r.status === 401 || r.status === 403) {
     // outra aba pode ter renovado o acesso antes: usa o que ela guardou, em vez de desconectar
-    try { const s = JSON.parse(localStorage.getItem(SK)); if (s && s.r !== sess.r) { sess = s; return ficha(); } } catch {}
+    try { const s = JSON.parse(localStorage.getItem(SK)); if (s && s.r !== sess.r && s.email === sess.email) { sess = s; return ficha(); } } catch {}
     sess = null; guardar(); throw new Error('Entre de novo na sua conta.'); }
   throw new Error('nuvem ' + r.status);
 }
@@ -40,17 +41,21 @@ export async function entrar(email, senha) {
   }
   // Conta diferente da que usou este aparelho: apaga o que ficou, para uma pessoa nunca ver nem herdar o progresso da outra.
   const id = j.user?.id || ''; let dono = ''; try { dono = localStorage.getItem(DONO) || ''; } catch {}
-  if (dono && id && dono !== id) limpar();
+  if (dono && id && dono !== id) { limpar(); await cofre.esvaziar(); }
   try { localStorage.setItem(DONO, id); } catch {}
   abrirSessao(j); await sincronizar();
+  try { await cofre.destrancar(senha, id || email.trim().toLowerCase()); } catch {}
+  if (mudou) await sincronizar(); // a chave criptografada sobe já
 }
-// Sair: primeiro garante que tudo subiu, depois apaga o progresso deste aparelho. A chave do Gemini fica,
-// e o dono também, para a chave ser apagada se outra conta entrar aqui.
+// Pede a senha de novo para abrir o cofre da chave neste aparelho.
+export const confirmar = senha => entrar(sess.email, senha);
+// Sair: primeiro garante que tudo subiu, depois apaga tudo deste aparelho. Ao entrar de novo, tudo volta da nuvem.
+// Exceção: chave antiga, ainda sem criptografia, não subiu. Ela fica aqui até o próximo login, que a liga à conta.
 export async function sair() {
   clearTimeout(relogio); if (rodando) await rodando; await sincronizar(); clearTimeout(relogio);
   if (!sess) throw new Error('Entre de novo na sua conta.'); // acesso venceu: trava, mas não apaga nada
   if (aviso) throw new Error('Preciso de internet para guardar tudo antes de sair. Tente de novo daqui a pouco.');
-  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar([DONO, 'passinho.gemini', 'passinho.gemini.modelos', 'passinho.gemini.uso']);
+  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar(cofre.situacao() === 'solta' ? [DONO, 'passinho.gemini'] : []); await cofre.esvaziar();
   if (a) pedir('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + a } }).catch(() => {});
 }
 // A senha é a mesma do Traço, e é lá que a senha nova é criada.
@@ -70,7 +75,7 @@ export function sincronizar() {
       const r = await pedir(TAB + '?select=data', { headers: { Authorization: 'Bearer ' + a } });
       if (!r.ok) throw new Error('busca ' + r.status);
       const la = (await r.json())[0]?.data;
-      if (la) { const antes = JSON.stringify(E()), junto = juntar(E(), la); novo = JSON.stringify(junto) !== antes; if (novo) trocar(junto); }
+      if (la) { const antes = JSON.stringify(E()), junto = juntar(E(), la); novo = JSON.stringify(junto) !== antes; if (novo) { trocar(junto); await cofre.carregar(); } }
       const v = mudou;
       if (sess) { await enviar(a); if (v === mudou) mudou = 0; sess.ult = Date.now(); guardar(); }
       aviso = '';
