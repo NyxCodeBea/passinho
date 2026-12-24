@@ -15,7 +15,7 @@ export const TOTAL = MUNDOS.length * 10;
 export const mundoDe = n => Math.min(MUNDOS.length - 1, Math.floor((n - 1) / 10));
 const D = { E: [-1, 0], C: [0, -1], B: [0, 1], D: [1, 0] };
 const DIZ = { E: 'ir para a esquerda', C: 'subir', B: 'descer', D: 'ir para a direita' };
-const sorte = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const sorte = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const mesmo = (a, x, y) => a[0] === x && a[1] === y;
 
 // Anda pelas ordens e conta o que aconteceu.
@@ -71,7 +71,7 @@ const trechos = c => c.reduce((a, k) => { const u = a[a.length - 1]; u && u[0] =
 const linha = ([k, q], nome) => `${CMD[k]}(${nome || (q === 1 ? '' : q)})`;
 const abrir = c => trechos(c).map(t => linha(t)).join('\n');
 const FRASES = [['fruta = "maçã"', 'Peguei a maçã', 'print("Peguei a", fruta)', 'print("Peguei a", "fruta")'], ['sabor = "doce"', 'Que maçã doce', 'print("Que maçã", sabor)', 'print("Que maçã" sabor)'], ['nome = "Lia"', 'Cheguei, Lia', 'print("Cheguei,", nome)', 'print("Cheguei," "nome")']];
-const usaCaixa = c => { const limpo = c.replace(/(["']).*?\1/g, '""').replace(/#.*/g, ''), nomes = [...limpo.matchAll(/^\s*([A-Za-zÀ-ÿ_]\w*)\s*=(?!=)/gm)].map(m => m[1]); return nomes.some(n => new RegExp('\\w+\\([^\\n]*(^|[^\\wÀ-ÿ])' + n + '(?![\\wÀ-ÿ])').test(limpo)); };
+const usaCaixa = c => { const limpo = c.replace(/(["']).*?\1/g, '""').replace(/#.*/g, ''), nomes = [...limpo.matchAll(/^\s*([A-Za-zÀ-ÿ_]\w*)\s*=(?!=)/gm)].map(m => m[1]); return nomes.some(n => new RegExp('\\w+(?=\\()[^\\n]*(^|[^\\wÀ-ÿ])' + n + '(?![\\wÀ-ÿ])').test(limpo)); };
 const usaNoPasso = c => { const limpo = c.replace(/#.*/g, ''), nomes = [...limpo.matchAll(/^\s*([A-Za-zÀ-ÿ_]\w*)\s*=(?!=)/gm)].map(m => m[1]); return nomes.some(n => new RegExp('(direita|esquerda|cima|baixo)\\(\\s*' + n + '\\s*\\)').test(limpo)); };
 
 // Transforma o tabuleiro em desafio de código. Devolve null se este sorteio não servir.

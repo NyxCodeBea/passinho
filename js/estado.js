@@ -1,6 +1,7 @@
 // Progresso: guardado na hora no aparelho e, com login, também na nuvem (nuvem.js).
 const K = 'passinho.v1';
-const vazio = () => ({ v: 1, nome: '', mascote: '', tsNome: 0, tsMasc: 0, feitas: {}, dias: {}, rev: {}, programas: {}, chave: '', tsChave: 0, passo: null, tsPasso: 0, jogo: { n: 0, est: {}, dia: '', hoje: 0 } });
+const vazio = () => ({ v: 1, nome: '', mascote: '', tsNome: 0, tsMasc: 0, feitas: {}, dias: {}, rev: {}, programas: {}, chave: '', tsChave: 0, passo: null, tsPasso: 0, jogo: { n: 0, est: {}, dia: '', hoje: 0 },
+  assuntos: {}, hist: {}, ritmo: { nivel: 0, em: '' }, tsRitmo: 0, semanas: {}, prontos: {} });
 let st = vazio();
 try { const s = JSON.parse(localStorage.getItem(K)); if (s && s.v === 1) st = { ...vazio(), ...s }; } catch {}
 const ouvintes = [];
@@ -22,7 +23,6 @@ export function maisDias(n, base = new Date()) { const d = new Date(base); d.set
 export function sequencia() { let n = 0, i = st.dias[dia()] ? 0 : -1; while (st.dias[maisDias(i)]) { n++; i--; } return n; }
 export function semana() { const hoje = new Date(), seg = -((hoje.getDay() + 6) % 7); return [...'STQQSSD'].map((l, i) => ({ l, feito: !!st.dias[maisDias(seg + i)], hoje: seg + i === 0 })); }
 export const proximaFase = () => { let n = 1; while (st.feitas[n]) n++; return n; };
-export const paraRevisar = () => Object.entries(st.rev).filter(([, r]) => r.n < 3 && r.em <= dia()).map(([id]) => id);
 
 export const jogadasHoje = () => st.jogo.dia === dia() ? st.jogo.hoje : 0;
 export function venceuNivel(n, estrelas) {
@@ -32,9 +32,6 @@ export function venceuNivel(n, estrelas) {
   salvar();
 }
 
-const ESPERA = [1, 3, 7];
-export function marcarErro(id) { st.rev[id] = { n: 0, em: maisDias(1), ts: Date.now() }; }
-export function marcarAcerto(id) { const r = st.rev[id]; if (!r || r.n >= 3) return; const n = r.n + 1; st.rev[id] = { n, em: maisDias(ESPERA[n] || 0), ts: Date.now() }; }
 
 // Junta o progresso de dois aparelhos sem perder nada: fica sempre o mais avançado ou o mais recente.
 export function juntar(a, b) {
@@ -43,13 +40,14 @@ export function juntar(a, b) {
   o.feitas = { ...b.feitas };
   for (const k in a.feitas) { const x = a.feitas[k], y = o.feitas[k]; o.feitas[k] = y ? { em: x.em < y.em ? x.em : y.em, vezes: Math.max(x.vezes || 1, y.vezes || 1) } : x; }
   o.dias = { ...b.dias }; for (const k in a.dias) o.dias[k] = Math.max(a.dias[k], o.dias[k] || 0);
-  for (const c of ['rev', 'programas']) { o[c] = { ...b[c] }; for (const k in a[c]) { const x = a[c][k], y = o[c][k]; o[c][k] = !y || (x.ts || 0) >= (y.ts || 0) ? x : y; } }
+  for (const c of ['rev', 'programas', 'assuntos', 'semanas', 'prontos']) { o[c] = { ...b[c] }; for (const k in a[c]) { const x = a[c][k], y = o[c][k]; o[c][k] = !y || (x.ts || 0) >= (y.ts || 0) ? x : y; } }
+  o.hist = { ...b.hist }; for (const k in a.hist) { const x = a.hist[k], y = o.hist[k]; o.hist[k] = y && y[1] > x[1] ? y : x; }
   const ja = a.jogo || vazio().jogo, jb = b.jogo || vazio().jogo, est = { ...jb.est };
   for (const k in ja.est) est[k] = Math.max(ja.est[k], est[k] || 0);
   const jd = ja.dia === jb.dia ? { dia: ja.dia, hoje: Math.max(ja.hoje, jb.hoje) } : ja.dia > jb.dia ? { dia: ja.dia, hoje: ja.hoje } : { dia: jb.dia, hoje: jb.hoje };
   o.jogo = { n: Math.max(ja.n, jb.n), est, ...jd };
   const recente = (campo, ts) => { const s = (b[ts] || 0) > (a[ts] || 0) ? b : a; o[campo] = s[campo]; o[ts] = s[ts]; };
-  recente('nome', 'tsNome'); recente('mascote', 'tsMasc'); recente('passo', 'tsPasso'); recente('chave', 'tsChave');
+  recente('nome', 'tsNome'); recente('mascote', 'tsMasc'); recente('passo', 'tsPasso'); recente('chave', 'tsChave'); recente('ritmo', 'tsRitmo'); o.ritmo ||= vazio().ritmo;
   if (o.passo && o.passo.fase && o.feitas[o.passo.fase] && !(o.passo.denovo)) o.passo = null;
   return o;
 }

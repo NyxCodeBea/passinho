@@ -1,6 +1,8 @@
 import { FASES, SEMANAS, MESES, NOMES, ULTIMA, ETAPA } from './fases.js';
-import { E, salvar, dia, sequencia, semana, proximaFase, paraRevisar, marcarErro, marcarAcerto, jogadasHoje, venceuNivel } from './estado.js';
-import { MUNDOS, POR_DIA, TOTAL, mundoDe, nivel, andar, estrelas } from './jogo.js';
+import { E, salvar, dia, sequencia, semana, proximaFase, jogadasHoje, venceuNivel } from './estado.js';
+import { MUNDOS, POR_DIA, TOTAL, mundoDe, nivel, andar, menor, estrelas } from './jogo.js';
+import { ASSUNTOS, DA_FASE, DEGRAUS, EXTRA, PROGRAMINHAS, problema, parecido, entender, fechar as fecho, palpitar } from './assuntos.js';
+import * as met from './metodo.js';
 import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
 import * as cofre from './cofre.js';
@@ -8,7 +10,7 @@ import * as py from './python.js';
 import { mascote } from './mascote.js';
 // Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
 if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
-const VERSAO = '1.4.1';
+const VERSAO = '1.5.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -59,7 +61,7 @@ function entrada(msg = '') {
     try { await nuvem.entrar($('#mail').value, $('#senha').value); abrirApp(); } catch (x) { if (l.isConnected) { l.textContent = x.message; b.disabled = false; b.textContent = 'Entrar'; } }
   };
 }
-function abrirApp() { if (!nuvem.conta()) return entrada(); E().nome ? ir('hoje') : comeco(); }
+function abrirApp() { if (!nuvem.conta()) return entrada(); if (met.preparar()) salvar(); E().nome ? ir('hoje') : comeco(); }
 function comeco() {
   pintar(`<main class="tela f1"><form class="rola" id="fn" style="justify-content:center;gap:18px"><div style="width:min(250px,64vw);margin:auto auto 0">${mascote('oi', 'vivo')}</div>
   <h1 tabindex="-1" style="font-size:32px;text-align:center">Oi! Vamos brincar?</h1><p style="text-align:center;font-size:17px;font-weight:700">Vou te ensinar Python desde o comecinho, um passinho por dia.</p>
@@ -70,16 +72,36 @@ function comeco() {
 
 // ---------- hoje ----------
 function hoje() {
-  const n = proximaFase(), tem = n <= ULTIMA, rev = paraRevisar().length, seq = sequencia(), fez = E().dias[dia()], sem = Math.min(3, Math.floor((n - 1) / 7));
-  const fala = fez ? (tem ? 'Já valeu o dia! Quer mais?' : 'Semana completa!') : seq ? 'Só um passinho!' : 'Vamos dar o primeiro?';
-  const meio = E().passo?.fase === n && tem;
+  const n = proximaFase(), tem = n <= ULTIMA, rev = met.devidos().length, seq = sequencia(), fez = E().dias[dia()], sem = Math.min(3, Math.floor((n - 1) / 7)), alvo = met.foco();
+  const fala = fez ? (tem ? 'Já valeu o dia! Quer mais?' : 'Já valeu o dia! Descanse ou treine mais.') : seq ? 'Só um passinho!' : 'Vamos dar o primeiro?';
+  const meio = E().passo?.fase === n && tem, des = met.desafio(), pr = met.programinha(), re = met.refazer();
   const linha = (k, cor) => { const f = E().feitas[k]; return `<button class="card item" data-a="fase:${k}"><div class="sel" style="background:${cor}">${k}</div><div><b>${NOMES[k]}</b><span class="s mut">${f ? 'Feita' : k > ULTIMA ? 'Chega em breve' : 'Abre depois da fase ' + (k - 1)}</span></div>${f ? I.ok : I.cadeado}</button>`; };
+  const cartao = (acao, cor, icone, t, x) => `<button class="card item" data-a="${acao}"><div class="sel" style="background:${cor}">${icone}</div><div><b>${t}</b><span class="s mut">${x}</span></div>${I.seta}</button>`;
+  const treino = alvo && `${ASSUNTOS[alvo].nome}`;
   pintar(`<div class="tela f1"><main class="rola"><div class="topo"><h1 tabindex="-1">Oi, ${esc(E().nome)}!</h1><p>${fez ? 'Que bom te ver!' : 'Pronta para hoje?'}</p><div class="bolha">${fala}</div>${mascote(fez ? 'festa' : 'oi', 'vivo')}</div>
   <div class="tres"><div class="card mini">${I.fogo}<b>${seq} ${seq === 1 ? 'dia' : 'dias'}</b><span>em seguida</span></div><div class="card mini">${I.estrela}<b>${Object.keys(E().feitas).length}</b><span>fases feitas</span></div><button class="card mini" data-a="revisar" ${rev ? '' : 'disabled'}>${I.rever}<b>${rev}</b><span>para revisar</span></button></div>
-  ${tem ? `<section class="hoje"><div class="lin"><h2>${NOMES[n]}</h2><span class="s">Fase ${n}</span></div><div class="sete" role="img" aria-label="${(n - 1) % 7} de 7 fases da semana">${[...Array(7)].map((_, i) => `<i class="${E().feitas[sem * 7 + i + 1] ? 'ok' : ''}"></i>`).join('')}</div><div class="lin"><span class="s">Uns 5 minutos</span><button class="peq" data-a="jogar:${n}">${meio ? 'Continuar' : 'Começar'}</button></div></section>`
-    : `<section class="hoje"><h2>Semana 1 completa!</h2><p>Você fez todas as fases que existem até agora. As próximas estão a caminho.</p><button class="peq" data-a="ir:programas">Inventar um programa</button></section>`}
+  ${tem ? `<section class="hoje"><div class="lin"><h2>${NOMES[n]}</h2><span class="s">Fase ${n}</span></div><div class="sete" role="img" aria-label="${(n - 1) % 7} de 7 fases da semana">${[...Array(7)].map((_, i) => `<i class="${E().feitas[sem * 7 + i + 1] ? 'ok' : ''}"></i>`).join('')}</div><div class="lin"><span class="s">Uns 8 minutos</span><button class="peq" data-a="jogar:${n}">${meio ? 'Continuar' : 'Começar'}</button></div></section>`
+    : `<section class="hoje"><h2>Treino de hoje</h2><p>${treino}. Lembrar, palpitar, fazer e contar com as suas palavras.</p><div class="lin"><span class="s">Uns 8 minutos</span><button class="peq" data-a="treinar">${fez ? 'Treinar mais' : 'Começar'}</button></div></section>`}
+  <div class="lista">${tem && alvo ? cartao('treinar', '#EAE5FF', svg('<path d="M4 12H7M17 12H20M7 7V17M17 7V17M7 12H17"/>', 'width="22" height="22"'), 'Treinar', treino) : ''}
+  ${pr ? cartao('programinha', '#FFF1D2', svg('<path d="M8 7L3 12L8 17M16 7L21 12L16 17"/>', 'width="22" height="22"'), pr.nome, E().prontos[pr.id]?.passo ? 'Continue de onde parou' : 'Um programinha seu, em partes') : ''}
+  ${re ? cartao('refazer', '#FFF1D2', I.rever.replace('width="28" height="28"', 'width="24" height="24"'), 'Refazer de cabeça', `${re.nome}, um mês depois`) : ''}
+  ${des.ha ? cartao('desafio', '#FFE1EC', I.estrela.replace('width="28" height="28"', 'width="24" height="24"'), 'Desafio da semana', 'Sem pista e sem IA') : ''}
+  ${alvo ? cartao('quadro', '#D6F3E6', svg('<path d="M5 19V13M12 19V5M19 19V9"/>', 'width="22" height="22"'), 'Como estou', 'O que já faço sozinha') : ''}</div>
   <h2 class="sec">Sua trilha</h2><div class="lista">${n > 1 ? linha(n - 1, '#D6F3E6') : ''}${n < 28 ? linha(n + (tem ? 1 : 0), '#FFE1EC') : ''}</div></main>${nav()}</div>`,
-  { ir, jogar: k => iniciar(+k), revisar, fase: k => espiar(+k) });
+  { ir, jogar: k => iniciar(+k), revisar, treinar, programinha: () => fazerPrograminha(pr), refazer: () => abrirPartida({ refaz: re.id, fila: [re.refazer] }), desafio: desafiar, quadro, fase: k => espiar(+k) });
+}
+// Faço sozinha, faço com ajuda e ainda não, comparado com a semana anterior.
+function quadro() {
+  const antes = met.semanaPassada(), l = met.abertos(), des = met.desafio(), T3 = [['Faço sozinha', 2, '#1F7F63'], ['Faço com ajuda', 1, '#6C57DA'], ['Ainda não', 0, '#A3591A']];
+  const item = k => { const a = E().assuntos[k], v = met.nivelDe(a), p = antes?.[k], dif = !antes ? '' : p === undefined ? 'Novo' : v > p ? 'Subiu' : v < p ? 'Vamos reforçar' : 'Igual';
+    return `<div class="card pilha" style="gap:8px"><div class="lin"><b>${ASSUNTOS[k].nome}</b>${a.frio ? '<span class="s" style="color:#A8244F;font-weight:800">Friozinho</span>' : dif ? `<span class="s mut">${dif}</span>` : ''}</div><div class="sete" role="img" aria-label="Degrau ${a.d} de 7">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i < a.d || met.aprendido(a) ? 'ok' : ''}"></i>`).join('')}</div><span class="s mut">${met.aprendido(a) ? 'Aprendido! Volta em ' + new Date(a.em + 'T12:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : met.estagio(a) + '. Agora: ' + DEGRAUS[a.d].toLowerCase()}</span></div>`; };
+  const conta = f => T3.map(([, v]) => Object.values(f).filter(x => x === v).length), hj = conta(Object.fromEntries(l.map(k => [k, met.nivelDe(E().assuntos[k])]))), an = antes && conta(antes);
+  pintar(`<div class="tela f2"><main class="rola"><div class="barra"><button class="fecha" data-a="ir:hoje" aria-label="Voltar">${svg('<path d="M15 5L8 12L15 19"/>', 'width="22" height="22"')}</button><h1 class="tit" tabindex="-1">Como estou</h1></div>
+  <div class="tres">${T3.map(([t, , c], i) => `<div class="card mini"><b style="color:${c}">${hj[i]}</b><span>${t}</span>${an ? `<span class="s">antes: ${an[i]}</span>` : ''}</div>`).join('')}</div>
+  <p class="dica s">${an ? 'Comparado com a semana passada' : 'Na semana que vem, aparece aqui a comparação'}</p>
+  ${des.feito ? `<div class="card"><b>Desafio da semana</b><br><span class="mut">Você acertou ${des.feito.c} de ${des.feito.t} sem ajuda nenhuma.</span></div>` : ''}
+  ${T3.map(([t, v]) => { const q = l.filter(k => met.nivelDe(E().assuntos[k]) === v); return q.length ? `<h2 class="sec">${t}</h2><div class="lista">${q.map(item).join('')}</div>` : ''; }).join('')}
+  <p class="dica s">Aprendido é quando você faz sozinha em 3 dias diferentes.</p></main>${nav()}</div>`, { ir });
 }
 
 // ---------- trilha ----------
@@ -107,48 +129,70 @@ function espiar(k) {
 
 // ---------- partida ----------
 function aquecer() { navigator.serviceWorker?.controller?.postMessage('python'); py.abrir().catch(() => {}); }
+const sorteio = () => 1 + Math.floor(Math.random() * 999999);
+// Nomes das etapas. q: problema já sorteado, l: lembrar, t: treinar, s: semana, p: palpite, n: entender, x: explicar.
+const existe = c => !!(ETAPA[c] || EXTRA[c] || (/^[qltspnx]:/.test(c) && ASSUNTOS[c.split(':')[1]]));
+function achar(c) {
+  if (ETAPA[c]) return ETAPA[c]; if (EXTRA[c]) return EXTRA[c];
+  const [t, k, x, y, z, m] = c.split(':');
+  if (t === 'n') return { ...entender(k, +x), chave: c }; if (t === 'x') return { ...fecho(k, +x), chave: c }; if (t === 'p') return { ...palpitar(k, +x, +y), chave: c };
+  return { ...problema(k, +x, +y, +z), chave: c, modo: m };
+}
+// O degrau só é escolhido na hora: assim cada problema já segue o que aconteceu no anterior.
+function sortear(c) {
+  const [t, k, d] = c.split(':'); if (!/^[lts]$/.test(t)) return c;
+  const a = E().assuntos[k], g = d || a.d; let n, marca, i = 0; // evita os últimos problemas que ela viu
+  do { n = sorteio(); const p = problema(k, +g, E().ritmo.nivel, n); marca = g + '|' + [p.fala, p.enunciado, p.codigo, p.itens, p.linhas, p.ini, p.fim, p.tab?.ini, p.tab?.fim].join('|').split('').reduce((h, x) => (h * 31 + x.charCodeAt(0)) | 0, 7).toString(36); } while ((a.vistos || []).includes(marca) && ++i < 40);
+  a.vistos = [...(a.vistos || []), marca].slice(-14);
+  return `q:${k}:${g}:${E().ritmo.nivel}:${n}:${t}`;
+}
+const palpite = k => `p:${k}:${Math.max(1, E().ritmo.nivel)}:${sorteio()}`;
+function abrirPartida(x) { S = { fase: 0, pos: 0, erros: {}, desceu: {}, so: 0, ...x }; aquecer(); etapa(); }
 function iniciar(k) {
   const p = E().passo;
-  if (p && p.fase === k && p.fila.every(c => ETAPA[c])) { S = { ...p, erros: { ...p.erros } }; }
-  else {
-    const f = FASES[k];
-    let velhas = Object.keys(E().rev).filter(id => ETAPA[id] && ETAPA[id].fase !== k);
-    const fila = f.etapas.map((_, i) => k + '.' + i);
-    if (f.revisao) {
-      velhas.sort((a, b) => (E().rev[a].n - E().rev[b].n) || (E().rev[a].em < E().rev[b].em ? -1 : 1));
-      const base = ['4d', '5b', '5f', '6a', '4c', '6b', '3b', '4f', '6d', '5d'].filter(id => !velhas.includes(id));
-      fila.unshift(...velhas.slice(0, 6).concat(base).slice(0, 7).sort((a, b) => ETAPA[a].fase - ETAPA[b].fase).map(id => ETAPA[id].chave));
-    } else { velhas = paraRevisar().filter(id => ETAPA[id] && ETAPA[id].fase !== k); fila.unshift(...velhas.slice(0, 2).map(id => ETAPA[id].chave)); }
-    S = { fase: k, fila, pos: 0, erros: {}, extra: {}, denovo: !!E().feitas[k] };
-  }
-  aquecer(); etapa();
+  if (p && p.fase === k && p.fila.every(existe)) return abrirPartida({ ...p, erros: { ...p.erros }, desceu: { ...p.desceu } });
+  const f = FASES[k], as = DA_FASE[k], fila = f.etapas.map(q => q.chave);
+  if (f.revisao) fila.unshift(...met.ordenar(met.abertos()).slice(0, 5).map(q => 'l:' + q));
+  else { let i = f.etapas.findIndex(q => q.t !== 'conversa' && q.id !== '4a'); fila.splice(i, 0, `n:${as}:${k}`); fila.unshift(...met.lembrar(as).map(q => 'l:' + q), palpite(as)); fila.push(`x:${as}:${k}`); }
+  abrirPartida({ fase: k, fila, denovo: !!E().feitas[k] });
 }
-function revisar() {
-  const ids = paraRevisar().filter(id => ETAPA[id]).slice(0, 6); if (!ids.length) return;
-  S = { fase: 0, fila: ids.map(id => ETAPA[id].chave), pos: 0, erros: {}, extra: {} }; aquecer(); etapa();
+// Treino: lembrar, palpitar, entender, fazer (até 3 degraus) e fechar. Um assunto só por sessão.
+function treinar() {
+  const k = met.foco(); if (!k) return; const a = E().assuntos[k];
+  abrirPartida({ treino: k, fila: [...met.lembrar(k).map(q => 'l:' + q), palpite(k), ...(a.d <= 3 || a.frio ? ['n:' + k] : []), 't:' + k, 't:' + k, 't:' + k, 'x:' + k] });
 }
-function guardarPasso() { if (!S?.fase) return; E().passo = { fase: S.fase, fila: S.fila, pos: S.pos, erros: S.erros, extra: S.extra, denovo: S.denovo }; E().tsPasso = Date.now(); salvar(); }
+function revisar() { const l = met.devidos(); if (l.length) abrirPartida({ fila: l.map(k => 'l:' + k) }); }
+function desafiar() { abrirPartida({ semana: true, fila: met.filaDesafio().map(([k, d]) => `s:${k}:${d}`) }); }
+function fazerPrograminha(p) { const g = E().prontos[p.id]; abrirPartida({ prog: p.id, fila: [...p.chaves], pos: g?.passo || 0, codigo: g?.cod || '' }); }
+function guardarPasso() { if (!S?.fase) return; E().passo = { fase: S.fase, fila: S.fila, pos: S.pos, erros: S.erros, desceu: S.desceu, denovo: S.denovo }; E().tsPasso = Date.now(); salvar(); }
 function sairPartida() { guardarPasso(); ir(aba === 'trilha' ? 'trilha' : 'hoje'); }
 
 const mistura = n => { const a = [...Array(n).keys()]; do { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } } while (n > 1 && a.every((v, i) => v === i)); return a; };
 let e, T; // etapa atual e a tentativa
 function etapa() {
   if (S.pos >= S.fila.length) return terminar();
-  e = ETAPA[S.fila[S.pos]]; const revendo = S.fase !== e.fase || S.extra[e.chave] === S.pos;
-  T = { fala: e.fala || '', pose: e.t === 'conversa' ? 'oi' : 'pensa', falhas: 0, pistas: 0, ok: false, revendo };
+  S.fila[S.pos] = sortear(S.fila[S.pos]); e = achar(S.fila[S.pos]); guardarPasso();
+  T = { fala: e.fala || '', pose: e.t === 'conversa' || e.palpite || e.t === 'explicar' ? 'oi' : 'pensa', falhas: 0, pistas: 0, ajuda: 0, ok: false, selo: e.modo === 'l' ? 'Vamos lembrar' : e.modo === 's' ? 'Sem pista e sem IA' : e.degrau && !e.palpite ? DEGRAUS[e.degrau] : '', semPista: e.modo === 'l' || e.modo === 's' || !!e.prova };
   if (e.t === 'escolha') T.ordem = mistura(e.opcoes.length);
   if (e.t === 'ordem') T.ordem = mistura(e.itens.length);
   if (e.t === 'caminho') T.cmds = [...(e.cmds || [])];
   if (e.t === 'completar') { T.vagas = e.certo.map(() => null); T.banco = mistura(e.pecas.length); }
-  if (e.t === 'codigo') { T.cod = e.inicio; T.fala = 'Escreva e toque em Rodar para eu falar!'; T.pose = 'oi'; }
+  if (e.t === 'acompanhar') { T.k = 0; T.vals = []; }
+  if (e.t === 'explicar') { T.txt = ''; T.pts = new Set(); }
+  if (e.t === 'codigo') { T.cod = T.antes = e.continua ? S.codigo || '' : e.inicio; if (e.continua && T.cod && !T.cod.endsWith('\n')) T.cod += '\n'; T.pose = 'oi'; T.plano = ''; T.planejando = !!e.plano; T.fala = e.plano ? 'Antes do código: que passos você vai seguir? Escreva em português, um por linha.' : 'Escreva e toque em Rodar para eu falar!'; }
   desenhar(true);
 }
 const semResposta = () => T.ok ? 'disabled' : '';
 const CORPO = {
-  conversa: () => (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre><div class="card saiu"><span class="mut">Aparece na tela</span><b>${esc(e.saida)}</b></div>` : '') + (e.cartoes ? `<div class="lista">${e.cartoes.map(([a, b]) => `<div class="card par"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}</div>` : ''),
-  escolha: () => (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre>` : '') + `<div class="lista">${T.ordem.map(i => `<button class="op ${T.ok && i === e.certo ? 'certa' : T.errou === i ? 'errada' : ''}" data-a="marcar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><span>${esc(e.opcoes[i])}</span></button>`).join('')}</div>`,
-  erro: () => `<div class="lista">${e.itens.map((t, i) => `<button class="op ${T.ok && i === e.certo ? 'certa' : T.errou === i ? 'errada' : ''}" data-a="marcar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(t)}</span></button>`).join('')}</div>`,
-  ordem: () => `<div class="lista">${T.ordem.map((v, i) => `<button class="op ${e.mono ? 'mono' : ''} ${T.ok ? 'certa' : ''}" data-a="trocar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(e.itens[v])}</span></button>`).join('')}</div>${T.ok ? '' : '<p class="dica">Toque em dois para trocar de lugar</p>'}`,
+  conversa: () => (e.comentado ? `<div class="lista">${e.comentado.map(([c, x]) => `<div class="card coment"><pre class="cod">${esc(c)}</pre><p>${rico(x)}</p></div>`).join('')}</div>` : '') + (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre><div class="card saiu"><span class="mut">Aparece na tela</span><b>${esc(e.saida)}</b></div>` : '') + (e.cartoes ? `<div class="lista">${e.cartoes.map(([a, b]) => `<div class="card par"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}</div>` : ''),
+  escolha: () => (e.tab ? tabuleiro(e.tab) + fitaFixa(e.cmds) : '') + (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre>` : '') + `<div class="lista">${T.ordem.map(i => `<button class="op ${T.ok && i === e.certo ? 'certa' : T.errou === i ? 'errada' : ''}" data-a="marcar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><span>${esc(e.opcoes[i])}</span></button>`).join('')}</div>`,
+  casa: () => tabuleiro(e.tab, true) + fitaFixa(e.cmds, e.ate),
+  acompanhar: () => { const f = T.vals.length, at = T.ok ? -1 : e.passos[T.k].linha;
+    return `<div class="${e.cod ? 'cod' : 'card'} segue">${e.linhas.map((l, i) => `<div class="${i === at ? 'aqui' : ''}">${esc(l)}</div>`).join('')}</div><div class="card"><table class="valores"><tbody>${e.passos.slice(0, T.ok ? undefined : T.k + 1).map((p, i) => `<tr><td>Linha ${p.linha + 1}</td><td>${esc(p.pergunta)}</td><td><b>${i < f ? esc(T.vals[i]) : '?'}</b></td></tr>`).join('')}</tbody></table></div>${T.ok ? '' : `<div class="pecas">${e.passos[T.k].ops.map((o, i) => `<button data-a="marcar:${i}" aria-pressed="${T.sel === i}">${esc(o)}</button>`).join('')}</div>`}`; },
+  explicar: () => (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre>` : '') + (T.ok ? `<div class="card"><span class="mut s">Você disse</span><p style="white-space:pre-wrap">${esc(T.txt)}</p></div><div class="card"><span class="mut s">Um jeito de dizer</span><p>${rico(e.modelo)}</p></div><h2 class="sec">O que você contou?</h2><div class="lista">${e.pontos.map((p, i) => `<button class="op" data-a="ponto:${i}" aria-pressed="${T.pts.has(i)}"><em>${T.pts.has(i) ? '✓' : ''}</em><span>${rico(p)}</span></button>`).join('')}</div>${prof.temChave() ? '<div id="ia"></div><button class="btn claro" data-a="confere">Perguntar à professora</button>' : ''}`
+    : `<label class="campo card">Sua explicação<textarea id="txt" class="livre" rows="4" maxlength="600">${esc(T.txt)}</textarea></label>`),
+  erro: () => (e.tab ? tabuleiro(e.tab) : '') + `<div class="lista">${e.itens.map((t, i) => `<button class="op ${T.ok && i === e.certo ? 'certa' : T.errou === i ? 'errada' : ''}" data-a="marcar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(t)}</span></button>`).join('')}</div>`,
+  ordem: () => (e.tab ? tabuleiro(e.tab) : '') + `<div class="lista">${T.ordem.map((v, i) => `<button class="op ${e.mono ? 'mono' : ''} ${T.ok ? 'certa' : ''}" data-a="trocar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(e.itens[v])}</span></button>`).join('')}</div>${T.ok ? '' : '<p class="dica">Toque em dois para trocar de lugar</p>'}`,
   caminho: () => {
     const [px, py_] = T.pos || e.ini, cel = [];
     for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) { const eu = x === px && y === py_, m = x === e.fim[0] && y === e.fim[1], p = e.pedras.some(q => q[0] === x && q[1] === y), s = (e.estrelas || []).findIndex(q => q[0] === x && q[1] === y); cel.push(`<div class="cel">${eu ? mascote(T.ok ? 'cabecaFeliz' : 'cabeca') : m ? I.maca : p ? I.pedra : s >= 0 && !T.pegas?.has(s) ? I.astro : ''}</div>`); }
@@ -158,8 +202,16 @@ const CORPO = {
     return `${grade}<div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `${i === cur ? '<i class="cur"></i>' : ''}<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${e.exato && !T.ok ? `<p class="dica">${T.cmds.length} de ${e.max} ordens</p>` : ''}${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
   },
   completar: () => { let v = -1; return `<div class="cod">${e.partes.map(p => p === null ? (v++, `<button class="vaga ${T.vagas[v] === null ? '' : 'cheia'}" data-a="vaga:${v}" aria-label="${T.vagas[v] === null ? 'Espaço vazio' : 'Tirar ' + esc(e.pecas[T.vagas[v]])}" ${semResposta()}>${T.vagas[v] === null ? '' : esc(e.pecas[T.vagas[v]])}</button>`) : esc(p)).join('')}</div>${T.ok ? '' : `<div class="pecas">${T.banco.map(i => `<button data-a="peca:${i}" ${T.vagas.includes(i) ? 'disabled' : ''}>${esc(e.pecas[i])}</button>`).join('')}</div>`}`; },
-  codigo: () => `<div class="card some">${rico(e.enunciado)}</div>${editor(T.cod, e.linhas || 3)}`,
+  codigo: () => `<div class="card some">${rico(e.enunciado)}</div>` + (T.planejando ? `<label class="campo card">Meu plano<textarea id="txt" class="livre" rows="4" maxlength="400" placeholder="Primeiro eu...">${esc(T.plano)}</textarea></label>` : (T.plano ? `<div class="card some"><span class="mut s">Seu plano</span><p style="white-space:pre-wrap">${esc(T.plano)}</p></div>` : '') + editor(T.cod, e.linhas || 3)),
 };
+// Tabuleiro parado, para pensar sem mexer. Com toque, serve para apontar uma casa.
+function tabuleiro(m, toca) {
+  const c = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const id = x + ',' + y, aqui = q => q[0] === x && q[1] === y, eu = aqui(T.ok && toca ? e.certo : m.ini), d = eu ? mascote('cabeca') : aqui(m.fim) ? I.maca : m.pedras.some(aqui) ? I.pedra : (m.estrelas || []).some(aqui) ? I.astro : '', nome = `Coluna ${x + 1}, linha ${y + 1}`;
+    c.push(toca ? `<button class="cel ${T.sel === id ? 'sel1' : ''} ${T.ok && eu ? 'boa' : ''}" data-a="casa:${id}" aria-label="${nome}" aria-pressed="${T.sel === id}" ${T.ok ? 'disabled' : ''}>${d}</button>` : `<div class="cel">${d}</div>`); }
+  return `<div class="grade menor" style="--w:${m.w};--h:${m.h}">${c.join('')}</div>`;
+}
+const fitaFixa = (c, ate) => `<div class="fita fixa" role="img" aria-label="Ordens: ${c.map(q => SETA[q][0]).join(', ')}">${c.map((q, i) => `<i class="${ate && i < ate ? 'vale' : ''}">${seta(q)}</i>`).join('')}</div>`;
 const TECLAS = [['"', 'Aspas'], ['(', 'Abre parêntese'], [')', 'Fecha parêntese'], ['=', 'Igual'], [',', 'Vírgula'], [':', 'Dois pontos']];
 const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}<div class="teclas">${TECLAS.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
 function ligarEditor(mudou) {
@@ -175,34 +227,70 @@ const tecla = (_, b) => { const t = $('#cod'); t.focus({ preventScroll: true });
 // Escreve o comando em uma linha nova e deixa o cursor dentro dos parênteses.
 const comando = k => { const t = $('#cod'); t.focus({ preventScroll: true }); const v = t.value, p = t.selectionStart, ini = v.lastIndexOf('\n', p - 1) + 1, f = v.indexOf('\n', p), fim = f < 0 ? v.length : f, cheia = v.slice(ini, fim).trim(), txt = (cheia ? '\n' : '') + k + '()'; t.setSelectionRange(fim, fim); t.setRangeText(txt, fim, fim, 'end'); t.setSelectionRange(fim + txt.length - 1, fim + txt.length - 1); t.oninput(); };
 function desenhar(novo) {
-  const y = novo ? 0 : app.querySelector('.rola')?.scrollTop || 0, conv = e.t === 'conversa', rodar = e.t === 'codigo' || !!e.cod, foco = novo ? null : document.activeElement?.dataset?.a;
+  const y = novo ? 0 : app.querySelector('.rola')?.scrollTop || 0, conv = e.t === 'conversa', rodar = (e.t === 'codigo' && !T.planejando) || (e.t === 'caminho' && !!e.cod), foco = novo ? null : document.activeElement?.dataset?.a;
   const pct = S.jogo ? Math.min(100, 100 * jogadasHoje() / POR_DIA) : Math.round(100 * (S.pos + (T.ok ? 1 : 0)) / S.fila.length);
-  const fala = `<div class="fala ${rodar ? 'some' : ''}">${mascote(T.pose)}<div class="bolha" role="status">${T.revendo && T.fala === e.fala ? '<span class="s mut">Vamos rever</span><br>' : ''}${T.bruto ? `<b style="font:700 22px/1.3 var(--fd);white-space:pre-wrap">${esc(T.bruto)}</b><br>` : ''}${T.ganhou ? `<span class="tresest" role="img" aria-label="${T.ganhou} de 3 estrelas">${[1, 2, 3].map(k => `<i class="${k <= T.ganhou ? 'ok' : ''}">${I.estrela}</i>`).join('')}</span>` : ''}${rico(T.fala)}</div></div>`;
-  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""} ${e.cod ? "tabcod" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="${S.jogo ? 'Sair do jogo' : 'Sair da fase'}">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.jogo ? 'Nível ' + S.jogo : `${S.pos + 1} de ${S.fila.length}`}</b></div>
-  <h1 class="tit ${e.cod ? 'some' : ''}" tabindex="-1">${esc(e.titulo)}</h1>${e.t === 'codigo' ? CORPO.codigo() + fala : fala + CORPO[e.t]()}</main>
-  <div class="pe ${T.ok ? '' : 'dois'}">${T.ok ? '<button class="btn" data-a="segue">' + (S.jogo ? 'Próximo nível' : 'Continuar') + '</button>' : conv ? '<button class="btn rosa" data-a="outro">Como?</button><button class="btn" data-a="segue">Entendi</button>' : `<button class="btn rosa" data-a="pista">Pista</button><button class="btn" data-a="testar" ${pronto() ? '' : 'disabled'}>${T.roda ? 'Rodando...' : rodar ? 'Rodar' : 'Testar'}</button>`}</div></div>`, ACOES, novo);
+  const fala = `<div class="fala ${rodar ? 'some' : ''}">${mascote(T.pose)}<div class="bolha" role="status">${T.selo && e.t !== 'caminho' && !T.ok && !T.falhas ? `<span class="s mut">${T.selo}</span><br>` : ''}${T.bruto ? `<b style="font:700 22px/1.3 var(--fd);white-space:pre-wrap">${esc(T.bruto)}</b><br>` : ''}${T.ganhou ? `<span class="tresest" role="img" aria-label="${T.ganhou} de 3 estrelas">${[1, 2, 3].map(k => `<i class="${k <= T.ganhou ? 'ok' : ''}">${I.estrela}</i>`).join('')}</span>` : ''}${rico(T.fala)}</div></div>`;
+  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""} ${e.t === "caminho" && e.cod ? "tabcod" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="${S.jogo ? 'Sair do jogo' : 'Sair da fase'}">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.jogo ? 'Nível ' + S.jogo : `${S.pos + 1} de ${S.fila.length}`}</b></div>
+  <h1 class="tit ${e.t === 'caminho' && e.cod ? 'some' : ''}" tabindex="-1">${esc(e.titulo)}</h1>${e.t === 'codigo' ? CORPO.codigo() + fala : fala + CORPO[e.t]()}</main>
+  <div class="pe ${botoes()[1]}">${botoes()[0]}</div></div>`, ACOES, novo);
+  app.dataset.etapa = S.fila[S.pos];
   const r = app.querySelector('.rola'); r.scrollTop = y;
   if (rodar) ligarEditor(v => { T.cod = v; });
+  const tx = $('#txt'); if (tx) tx.oninput = () => { T[e.t === 'explicar' ? 'txt' : 'plano'] = tx.value; };
   if (foco) app.querySelector(`[data-a="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
-function pronto() { if (T.roda || T.anda) return false; return e.t === 'escolha' || e.t === 'erro' ? T.sel !== undefined : e.t === 'completar' ? !T.vagas.includes(null) : e.t === 'caminho' && !e.cod ? T.cmds.length > 0 : true; }
-function falha(msg) {
-  T.falhas++; T.pose = 'pensa'; T.fala = msg; T.bruto = '';
-  if (e.id && !S.erros[e.id]) { S.erros[e.id] = 1; marcarErro(e.id); if (!T.revendo) { S.extra[e.chave] = S.fila.length; S.fila.push(e.chave); } guardarPasso(); if (!S.fase) salvar(); }
-  desenhar();
+// Botões de baixo: mudam com o momento da etapa.
+function botoes() {
+  const segue = '<button class="btn" data-a="segue">' + (S.jogo ? 'Próximo nível' : 'Continuar') + '</button>', rosa = (x, t, p) => `<button class="btn rosa" data-a="${x}" ${p === undefined ? '' : `aria-pressed="${p}"`}>${t}</button>`;
+  if (T.ok) {
+    if (S.jogo || e.palpite || e.t === 'explicar' || e.modo === 's') return [segue, ''];
+    if (T.mostrou) return prof.temChave() ? [rosa('porque', 'Por quê?') + segue, 'dois'] : [segue, ''];
+    return [rosa('frio', T.frio ? 'Vai voltar!' : 'Deu friozinho', !!T.frio) + segue, 'dois meio'];
+  }
+  if (e.t === 'conversa') return [rosa('outro', 'Como?') + '<button class="btn" data-a="segue">Entendi</button>', 'dois'];
+  const vai = T.planejando ? 'Fazer o código' : e.t === 'explicar' ? 'Conferir' : T.roda ? 'Rodando...' : e.t === 'codigo' || (e.t === 'caminho' && e.cod) ? 'Rodar' : e.palpite ? 'É este!' : 'Testar', teste = `<button class="btn" data-a="testar" ${pronto() ? '' : 'disabled'}>${vai}</button>`;
+  if (e.palpite || e.t === 'explicar' || T.planejando) return [teste, ''];
+  return [(T.semPista ? rosa('naosei', e.modo === 'l' ? 'Não lembro' : 'Não sei') : rosa('pista', 'Pista')) + teste, T.semPista ? 'dois meio' : 'dois'];
+}
+function pronto() { if (T.roda || T.anda) return false; return ['escolha', 'erro', 'casa', 'acompanhar'].includes(e.t) ? T.sel !== undefined : e.t === 'completar' ? !T.vagas.includes(null) : e.t === 'caminho' && !e.cod ? T.cmds.length > 0 : true; }
+const doAssunto = () => e.assunto || DA_FASE[e.fase] || DA_FASE[S.fase];
+// Anota o resultado uma vez só por problema: 'so' (sozinha), 'pista' ou 'erro'. Palpite nunca conta.
+function anotar(como) {
+  if (T.anotado || S.jogo || e.palpite) return; T.anotado = true;
+  const k = e.degrau ? e.assunto : null; met.registrar(k, como, k && S.desceu[k], e.degrau);
+  if (como === 'erro') { S.erros[e.id || e.chave] = 1; if (k) S.desceu[k] = 1; } if (como === 'so') S.so++;
+  guardarPasso(); salvar();
+}
+// Código e setas: não funcionou ainda. Ela tenta de novo.
+function falha(msg) { T.falhas++; T.pose = 'pensa'; T.fala = msg; T.bruto = ''; desenhar(); }
+// Perguntas de resposta única: mostra a certa na hora e explica o porquê em uma frase. O assunto volta amanhã, com outro problema.
+function revelar(antes) {
+  T.ok = T.mostrou = true; T.pose = 'oi'; T.bruto = '';
+  if (e.t === 'escolha' || e.t === 'erro') T.errou = T.sel;
+  if (e.t === 'ordem') T.ordem = e.itens.map((_, i) => i);
+  if (e.t === 'completar') { const livres = e.pecas.map((_, i) => i); T.vagas = e.certo.map(c => livres.splice(livres.findIndex(i => e.pecas[i] === c), 1)[0]); }
+  if (e.t === 'acompanhar') T.vals = e.passos.map(p => p.certo);
+  if (e.t === 'caminho') { T.cmds = e.sol || menor(e); T.pos = e.fim; }
+  if (e.t === 'codigo') { T.cod = e.solucao; T.planejando = false; }
+  T.fala = `${antes || 'A certa é esta.'} ${e.porque || ''}${S.semana ? '' : ' Amanhã volta outro' + (e.degrau > 1 ? ', mais fácil.' : '.')}`; anotar('erro');
+  desenhar(); app.querySelector('.rola').scrollTop = 0; app.querySelector('[data-a=segue]')?.focus({ preventScroll: true });
 }
 function acerto(bruto) {
   T.ok = true; T.pose = 'festa'; T.fala = e.acerto; T.bruto = bruto || '';
-  if (e.id && !S.erros[e.id] && T.revendo && !T.pistas) { marcarAcerto(e.id); salvar(); }
-  if (e.id && T.pistas && !S.erros[e.id] && !T.revendo) { marcarErro(e.id); salvar(); }
+  anotar(T.ajuda >= 3 ? 'erro' : T.ajuda || T.pistas ? 'pista' : 'so');
   desenhar(); app.querySelector('.fala')?.scrollIntoView({ block: 'nearest' }); app.querySelector('[data-a=segue]')?.focus({ preventScroll: true });
 }
-const VEZ = ['Quase! Olhe com calma e tente de novo.', 'Ainda não. Que tal uma pista?', 'Está difícil? Toque em Pista que eu ajudo.'];
-const quase = () => VEZ[Math.min(T.falhas, 2)];
+function verPalpite() {
+  const bom = T.sel === e.certo; T.ok = true; T.pose = bom ? 'festa' : 'oi'; T.fala = `${bom ? 'Bom palpite!' : 'Foi diferente, e tudo bem: palpite não vale ponto.'} ${e.porque}`; if (!bom) T.errou = T.sel; desenhar();
+}
 const ACOES = {
   sair: () => S.jogo ? ir('jogo') : sairPartida(), tecla, comando,
-  segue: () => { if (S.jogo) return seguirJogo(); S.pos++; guardarPasso(); etapa(); },
-  outro: () => ajuda(true), pista: () => ajuda(false),
+  segue: () => { if (S.jogo) return seguirJogo(); if (e.t === 'explicar' && T.pts.size < e.pontos.length) { met.esfriar(e.assunto, true); salvar(); } S.pos++; if (S.prog) guardarParte(); guardarPasso(); etapa(); },
+  outro: () => ajuda(true), pista: () => (e.t === 'codigo' || e.t === 'caminho') && !S.jogo ? socorro() : ajuda(false),
+  naosei: () => revelar(e.t === 'codigo' ? 'Tudo bem! Um jeito é este.' : e.t === 'caminho' ? 'Tudo bem! Um caminho é este.' : 'Tudo bem! A certa é esta.'),
+  porque: () => ajuda(false, 'explica'), confere: (_, b) => pedirIA(b, 'confere'),
+  frio: () => { T.frio = !T.frio; met.esfriar(doAssunto(), T.frio); salvar(); if (T.frio) T.fala = 'Anotado! Isso volta primeiro amanhã.'; desenhar(); },
+  casa: c => { T.sel = c; desenhar(); }, ponto: i => { i = +i; T.pts.has(i) ? T.pts.delete(i) : T.pts.add(i); desenhar(); },
   marcar: i => { T.sel = +i; T.errou = undefined; desenhar(); },
   trocar: i => { i = +i; if (T.sel === undefined) T.sel = i; else { [T.ordem[i], T.ordem[T.sel]] = [T.ordem[T.sel], T.ordem[i]]; T.sel = undefined; } desenhar(); },
   por: c => { if (T.cmds.length >= e.max) { T.fala = `Cabem só ${e.max} ordens. Toque em uma para tirar.`; } else { const q = T.cur ?? T.cmds.length; T.cmds.splice(q, 0, c); T.cur = q + 1 < T.cmds.length ? q + 1 : undefined; } T.pos = null; T.pegas = null; T.bug = undefined; desenhar(); },
@@ -211,10 +299,13 @@ const ACOES = {
   testar: () => TESTE[e.t](),
 };
 const TESTE = {
-  escolha: () => T.sel === e.certo ? acerto() : (T.errou = T.sel, falha(quase())),
-  erro: () => T.sel === e.certo ? acerto() : (T.errou = T.sel, falha(quase())),
-  ordem: () => { T.sel = undefined; const i = T.ordem.findIndex((v, k) => e.itens[v] !== e.itens[k]); i < 0 ? acerto() : falha(`Quase! Olhe o passo ${i + 1}. Dá para fazer isso agora?`); },
-  completar: () => { if (T.vagas.every((v, i) => e.pecas[v] === e.certo[i])) return acerto(); falha(quase()); },
+  escolha: () => e.palpite ? verPalpite() : T.sel === e.certo ? acerto() : revelar(),
+  erro: () => T.sel === e.certo ? acerto() : revelar(),
+  casa: () => T.sel === e.certo.join(',') ? acerto() : revelar('Eu estou aqui.'),
+  acompanhar: () => { const p = e.passos[T.k]; if (p.ops[T.sel] !== p.certo) return revelar(`Na linha ${p.linha + 1}, o certo é ${p.certo}.`); T.vals.push(p.certo); T.sel = undefined; T.k++; if (T.k >= e.passos.length) return acerto(); T.selo = ''; T.fala = 'Isso! E na próxima linha?'; desenhar(); },
+  explicar: () => { if (T.txt.trim().length < 12) { T.fala = 'Conte um pouquinho mais. Pode ser do seu jeito, sem palavra difícil.'; return desenhar(); } T.ok = true; T.pose = 'festa'; T.fala = 'Explicar é o que mais ensina! Agora confira: toque no que você contou.'; desenhar(true); },
+  ordem: () => { T.sel = undefined; const s = T.ordem.map(v => e.itens[v]); (e.valido ? e.valido(s) : s.every((v, k) => v === e.itens[k])) ? acerto() : revelar('A ordem certa é esta.'); },
+  completar: () => T.vagas.every((v, i) => e.pecas[v] === e.certo[i]) ? acerto() : revelar('As peças certas são estas.'),
   caminho: async () => {
     const t = T; let res = null;
     if (e.cod) {
@@ -243,16 +334,18 @@ const TESTE = {
     falha(r.bate !== undefined ? `${r.por === 'fora' ? 'Opa, eu ia sair do tabuleiro' : 'Ai, bati na pedra'} na ${onde(r.bate)}!` : r.chegou ? 'Cheguei à maçã, mas ficou estrela para trás!' : e.cod ? 'Parei antes da maçã. Que linha está faltando ou com o número errado?' : 'Parei antes da maçã. Que ordem está faltando ou sobrando?');
   },
   codigo: async () => {
+    if (T.planejando) { if (T.plano.trim().length < 8) { T.fala = 'Escreva pelo menos um passo, em português mesmo. Exemplo: “Mostrar a frase”.'; return desenhar(); } T.planejando = false; T.selo = ''; T.fala = 'Bom plano! Agora transforme cada passo em uma linha.'; return desenhar(true); }
     const t = T; $('#cod')?.blur(); if (!t.cod.trim()) { t.fala = 'Ainda não há código. Escreva algo primeiro!'; return desenhar(); }
     t.roda = true; t.fala = 'Lendo o seu código...'; t.bruto = ''; desenhar();
     const r = await py.rodar(t.cod); if (T !== t || !S) return; t.roda = false; t.r = r;
     if (r.tipo === 'falha') { t.fala = py.traduzir(r); return desenhar(); }
     if (r.tipo === 'pergunta') return falha('Por enquanto, vamos sem `input`. Ele chega na semana 3!');
     if (r.tipo !== 'ok') return falha(py.traduzir(r));
-    const c = e.confere(r, t.cod);
+    const c = e.confere(r, t.cod, t.antes);
     if (c !== true) { falha(c); if (r.saida.trim()) { T.bruto = r.saida.trim().slice(0, 200); desenhar(); } return; }
     if (e.batiza) { const m = t.cod.match(/^\s*mascote\s*=\s*(["'])(.+?)\1/m); if (m) { E().mascote = m[2].trim().slice(0, 24); E().tsMasc = Date.now(); salvar(); } }
-    if (e.programa) guardarPrograma('fase-' + e.id, e.programa, t.cod);
+    if (S.prog) S.codigo = t.cod;
+    if (e.programa) guardarPrograma(e.id ? 'fase-' + e.id : S.prog ? 'prog-' + S.prog : 'refeito-' + S.refaz, e.programa, t.cod);
     acerto(r.saida.trim().slice(0, 400));
   },
 };
@@ -279,57 +372,80 @@ function menuJogo() {
 }
 function jogarNivel(n) {
   if (!podeJogar(n)) return ir('jogo');
-  prog = null; aba = 'jogo'; e = nivel(n); S = { jogo: n, fase: 0, fila: ['jogo'], pos: 0, erros: {}, extra: {} };
-  T = { fala: e.fala, pose: 'pensa', falhas: 0, pistas: 0, ok: false, cmds: [...(e.cmds || [])], cod: e.inicio || '' }; if (e.cod) aquecer(); desenhar(true);
+  prog = null; aba = 'jogo'; e = nivel(n); S = { jogo: n, fase: 0, fila: ['jogo'], pos: 0, erros: {}, desceu: {} };
+  T = { fala: e.fala, pose: 'pensa', falhas: 0, pistas: 0, ajuda: 0, ok: false, cmds: [...(e.cmds || [])], cod: e.inicio || '' }; if (e.cod) aquecer(); desenhar(true);
 }
 function seguirJogo() { const n = S.jogo + 1; if ((n % 10 !== 1 || n > TOTAL + 1) && podeJogar(n)) return jogarNivel(n); ir('jogo'); }
 
 // ---------- ajuda ----------
-function contexto() {
+// A IA só recebe a resposta certa depois que a aluna já viu.
+function contexto(tudo) {
   const p = [`Etapa: ${e.titulo}. ${e.fala || ''} ${e.enunciado || ''}`];
   if (e.codigo) p.push('Código mostrado:\n' + e.codigo);
-  if (e.t === 'escolha') p.push(`Opções: ${e.opcoes.join(' | ')}. Certa: ${e.opcoes[e.certo]}.` + (T.errou !== undefined ? ` Ela marcou: ${e.opcoes[T.errou]}.` : ''));
-  if (e.t === 'erro') p.push(`Passos: ${e.itens.join(' | ')}. O errado é: ${e.itens[e.certo]}.`);
-  if (e.t === 'ordem') p.push(`Ordem certa: ${e.itens.join(' > ')}. Ordem dela agora: ${T.ordem.map(i => e.itens[i]).join(' > ')}.`);
-  if (e.t === 'completar') p.push(`Linha com espaços: ${e.partes.map(x => x ?? '___').join('')}. Peças certas, na ordem: ${e.certo.join('  ')}.`);
-  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. ${e.cod ? `Ela escreve em Python com os comandos direita(), esquerda(), cima() e baixo(), que aceitam o número de casas. Pedido: ${e.fala}\nUma solução:\n${e.solucao}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>` : `Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.`}` + (e.estrelas?.length ? ` Antes da maçã precisa passar nas estrelas: ${e.estrelas.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ')}.` : '') + (e.sol ? ` Um caminho certo: ${e.sol.map(c => SETA[c][0]).join(', ')}. Máximo de ordens: ${e.max}.` : ''));
-  if (e.t === 'codigo') p.push(`Uma solução possível:\n${e.solucao}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>\n` + (T.r ? `Resultado: ${T.r.tipo === 'ok' ? 'mostrou ' + JSON.stringify(T.r.saida.slice(0, 300)) : T.r.detalhe}` : 'Ela ainda não rodou.'));
+  if (e.t === 'escolha') p.push(`Opções: ${e.opcoes.join(' | ')}.` + (tudo ? ` Certa: ${e.opcoes[e.certo]}.` : '') + (T.errou !== undefined ? ` Ela marcou: ${e.opcoes[T.errou]}.` : ''));
+  if (e.t === 'erro') p.push(`Passos: ${e.itens.join(' | ')}.` + (tudo ? ` O errado é: ${e.itens[e.certo]}.` : ''));
+  if (e.t === 'ordem') p.push(tudo ? `Ordem certa: ${e.itens.join(' > ')}.` : `Ordem dela agora: ${T.ordem.map(i => e.itens[i]).join(' > ')}.`);
+  if (e.t === 'completar') p.push(`Linha com espaços: ${e.partes.map(x => x ?? '___').join('')}. Peças: ${e.pecas.join('  ')}.` + (tudo ? ` Certas, na ordem: ${e.certo.join('  ')}.` : ''))
+  if (e.t === 'acompanhar') p.push(`Linhas:\n${e.linhas.join('\n')}` + (tudo ? `\nValores certos: ${e.passos.map(q => q.certo).join(', ')}.` : ''));
+  if (e.t === 'explicar') p.push(`O que o código faz: ${e.modelo}\nExplicação dela:\n<<<\n${T.txt.slice(0, 600)}\n>>>`);
+  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. ${e.cod ? `Ela escreve em Python com os comandos direita(), esquerda(), cima() e baixo(), que aceitam o número de casas. Pedido: ${e.fala}${tudo ? '\nUma solução:\n' + e.solucao : ''}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>` : `Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.`}` + (e.estrelas?.length ? ` Antes da maçã precisa passar nas estrelas: ${e.estrelas.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ')}.` : '') + (tudo && e.sol ? ` Um caminho certo: ${e.sol.map(c => SETA[c][0]).join(', ')}. Máximo de ordens: ${e.max}.` : ''));
+  if (e.t === 'codigo') p.push(`${tudo ? 'Uma solução possível:\n' + e.solucao + '\n' : ''}Código dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>\n` + (T.r ? `Resultado: ${T.r.tipo === 'ok' ? 'mostrou ' + JSON.stringify(T.r.saida.slice(0, 300)) : T.r.detalhe}` : 'Ela ainda não rodou.'));
   return p.join('\n');
 }
-function ajuda(outro) {
-  const usou = !outro; if (usou) T.pistas = Math.max(T.pistas, 1);
-  const muito = !outro && T.falhas >= 3 && e.solucao;
+async function pedirIA(b, modo) {
+  b.disabled = true; const t0 = b.textContent; b.textContent = 'Pensando...'; const quadro = b.parentElement.querySelector('#ia');
+  try { const t = await prof.perguntar(contexto(modo === 'explica' || modo === 'confere'), modo, e.solucao); if (quadro?.isConnected) quadro.innerHTML = `<div class="card" role="status">${rico(t)}</div>`; }
+  catch (x) { if (quadro?.isConnected) quadro.innerHTML = `<p class="erro" role="alert">${esc(x.message)}</p>`; }
+  if (b.isConnected) { b.disabled = false; b.textContent = t0; }
+}
+const IA = t => prof.temChave() ? `<div id="ia"></div><button class="btn claro" data-a="ia">${t}</button>` : '';
+function ajuda(outro, modo) {
+  if (!outro && !modo) T.pistas = Math.max(T.pistas, 1);
+  const muito = S.jogo && T.falhas >= 3 && e.solucao;
   const ver = () => {
-    const d = outro ? [e.outro] : e.dicas.slice(0, T.pistas);
-    abrirFolha(`<h2>${outro ? 'De outro jeito' : 'Uma pista'}</h2>${d.map(x => `<div class="card">${rico(x)}</div>`).join('')}
-    ${!outro && T.pistas < e.dicas.length ? '<button class="btn rosa" data-a="mais">Mais uma pista</button>' : ''}
+    const d = modo ? [e.porque || ''] : outro ? [e.outro] : e.dicas.slice(0, T.pistas), ia = modo || (outro ? 'outro' : T.falhas ? 'pergunta' : '');
+    abrirFolha(`<h2>${modo ? 'Por quê?' : outro ? 'De outro jeito' : 'Uma pista'}</h2>${d.filter(Boolean).map(x => `<div class="card">${rico(x)}</div>`).join('')}
+    ${!outro && !modo && T.pistas < e.dicas.length ? '<button class="btn rosa" data-a="mais">Mais uma pista</button>' : ''}
     ${muito ? '<button class="btn claro" data-a="resp">Ver um jeito de fazer</button>' : ''}
-    ${prof.temChave() ? `<div id="ia"></div><button class="btn claro" data-a="ia">Perguntar à professora</button>` : ''}<button class="btn" data-a="fechar">Voltar ao desafio</button>`, {
-      mais: () => { T.pistas++; ver(); },
-      resp: (_, b) => { b.outerHTML = `<pre class="cod">${esc(e.solucao)}</pre>`; },
-      ia: async (_, b) => {
-        b.disabled = true; b.textContent = 'Pensando...'; const quadro = $('#ia');
-        try { const t = await prof.perguntar(contexto() + (outro ? '\nEla não entendeu esta explicação. Explique a ideia de outro jeito, com um exemplo novo do dia a dia.' : '\nEla pediu ajuda.'), outro || T.falhas >= 3); if (quadro.isConnected) quadro.innerHTML = `<div class="card" role="status">${rico(t)}</div>`; }
-        catch (x) { if (quadro.isConnected) quadro.innerHTML = `<p class="erro" role="alert">${esc(x.message)}</p>`; }
-        if (b.isConnected) { b.disabled = false; b.textContent = 'Perguntar de novo'; }
-      },
-    });
+    ${ia ? IA('Perguntar à professora') : ''}<button class="btn" data-a="fechar">Voltar</button>`, { mais: () => { T.pistas++; ver(); }, resp: (_, b) => { b.outerHTML = `<pre class="cod">${esc(e.solucao)}</pre>`; }, ia: (_, b) => pedirIA(b, ia) });
+  };
+  ver();
+}
+// Ajuda em degraus: primeiro ela tenta, depois uma pergunta, depois um exemplo parecido, e só então a resposta.
+function socorro() {
+  const tentou = T.falhas > 0 || (e.t === 'codigo' ? T.cod.trim() !== (T.antes || '').trim() : T.cmds.join('') !== (e.cmds || []).join(''));
+  if (!tentou) { T.fala = 'Tente uma vez do seu jeito, mesmo sem certeza. Depois eu te ajudo com uma pista!'; T.pose = 'oi'; T.selo = ''; return desenhar(); }
+  const ver = () => {
+    T.ajuda = Math.max(1, T.ajuda); const cod = e.t === 'codigo', pode = T.falhas > T.ajuda, ex = cod && T.ajuda >= 2 && (T.ex ||= parecido(doAssunto() && ASSUNTOS[doAssunto()].cod ? doAssunto() : 'juntar', e));
+    abrirFolha(`<h2>${['', 'Pense comigo', 'Um exemplo parecido', 'Um jeito de fazer'][T.ajuda]}</h2>${T.ajuda < 3 ? `<div class="card">${rico(e.dicas[0])}</div>` : ''}
+    ${T.ajuda === 2 ? (ex ? `<pre class="cod">${esc(ex.solucao)}</pre><p>É outro problema, mas a ideia é a mesma. O que muda no seu?</p>` : `<div class="card">${rico(e.dicas[1] || e.dicas[0])}</div>`) : ''}
+    ${T.ajuda === 3 ? (cod ? `<pre class="cod">${esc(e.solucao)}</pre>` : fitaFixa(e.sol || menor(e))) + `<p>${rico(e.porque || 'Compare com o seu, uma parte de cada vez.')} Agora faça você, sem copiar e colar.</p>` : ''}
+    ${T.ajuda < 3 ? (pode ? `<button class="btn rosa" data-a="mais">${T.ajuda === 1 ? 'Ver um exemplo parecido' : 'Ver a resposta'}</button>` : `<p class="dica s">${T.ajuda === 1 ? 'O exemplo parecido' : 'A resposta'} abre depois de mais uma tentativa</p>`) : ''}
+    ${IA(['', 'A professora pergunta', 'Outro exemplo da professora', 'A professora explica'][T.ajuda])}<button class="btn" data-a="fechar">Voltar ao desafio</button>`, { mais: () => { T.ajuda++; ver(); }, ia: (_, b) => pedirIA(b, ['', 'pergunta', 'exemplo', 'explica'][T.ajuda]) });
   };
   ver();
 }
 
 // ---------- fim ----------
+// Programinha em partes: guarda até onde ela chegou.
+function guardarParte() { E().prontos[S.prog] = { ...E().prontos[S.prog], passo: S.pos, cod: S.codigo, ts: Date.now() }; salvar(); }
 function terminar() {
-  const k = S.fase, f = FASES[k], novos = Object.keys(S.erros).length, st = E();
+  const k = S.fase, f = FASES[k], g = S, novos = Object.keys(S.erros).length, st = E(), as = g.treino;
   st.dias[dia()] = (st.dias[dia()] || 0) + 1;
-  if (k) { const x = st.feitas[k]; st.feitas[k] = { em: x?.em || dia(), vezes: (x?.vezes || 0) + 1 }; st.passo = null; st.tsPasso = Date.now(); }
+  if (k) { const x = st.feitas[k]; st.feitas[k] = { em: x?.em || dia(), vezes: (x?.vezes || 0) + 1 }; st.passo = null; st.tsPasso = Date.now(); if (novos) met.esfriar(DA_FASE[k] || met.foco() || 'print', true); }
+  if (g.prog) st.prontos[g.prog] = { em: dia(), ts: Date.now() };
+  if (g.refaz && !novos) st.prontos[g.refaz] = { ...st.prontos[g.refaz], refeito: dia(), ts: Date.now() };
+  met.preparar(); met.ajustarRitmo(); met.fotografar();
+  if (g.semana) Object.assign(st.semanas[met.segunda()], { des: { c: g.so, t: g.fila.length } });
+  const titulo = k ? NOMES[k] : as ? ASSUNTOS[as].nome : g.semana ? 'Desafio da semana' : g.prog ? PROGRAMINHAS.find(p => p.id === g.prog).nome : g.refaz ? 'De cabeça!' : 'Revisão do dia';
+  const conta = k ? f.aprendeu : as ? (met.aprendido(st.assuntos[as]) ? 'Aprendido: você já faz isso sozinha!' : met.estagio(st.assuntos[as])) : g.semana ? `${g.so} de ${g.fila.length} sem ajuda nenhuma` : g.prog ? 'Um programa seu, que serve de verdade' : 'O que é difícil fica fácil quando volta';
   S = null; salvar(); const seq = sequencia(), prox = proximaFase();
   const cor = ['#FFC24B', '#F0659D', '#FFFFFF', '#9B8AF0', '#35B58A'];
-  pintar(`<div class="tela f3">${[...Array(26)].map((_, i) => `<i class="conf" style="left:${(i * 37) % 100}%;background:${cor[i % 5]};animation-delay:${(i % 9) * .13}s"></i>`).join('')}<main class="rola"><div style="text-align:center;color:#fff;padding-top:8px"><h1 tabindex="-1" style="font-size:clamp(28px,9vw,36px);line-height:1.2">Você conseguiu!</h1><p style="font-size:17px;font-weight:700">${k ? NOMES[k] : 'Revisão do dia'}</p></div>
+  pintar(`<div class="tela f3">${[...Array(26)].map((_, i) => `<i class="conf" style="left:${(i * 37) % 100}%;background:${cor[i % 5]};animation-delay:${(i % 9) * .13}s"></i>`).join('')}<main class="rola"><div style="text-align:center;color:#fff;padding-top:8px"><h1 tabindex="-1" style="font-size:clamp(28px,9vw,36px);line-height:1.2">Você conseguiu!</h1><p style="font-size:17px;font-weight:700">${titulo}</p></div>
   <div style="width:min(250px,62vw);margin:0 auto">${mascote('festa', 'vivo')}</div>
   <div class="card pilha"><div style="display:flex;align-items:center;justify-content:center;gap:8px;font:700 23px var(--fd)">${I.fogo}${seq} ${seq === 1 ? 'dia' : 'dias em seguida'}</div><div class="dias">${semana().map(d => `<div>${d.l}<i class="${d.feito ? 'ok' : ''}">${d.feito ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Feito"><path d="M3.500 9.500L7.500 13.500L14.500 5"/></svg>' : ''}</i></div>`).join('')}</div></div>
-  <div class="card"><span class="mut s">${k ? 'Hoje você aprendeu' : 'Muito bem'}</span><p style="font-size:18px;font-weight:800">${k ? rico(f.aprendeu) : 'O que é difícil fica fácil quando volta'}</p>${novos ? `<p class="mut s" style="margin-top:6px">${novos === 1 ? 'Um desafio volta' : novos + ' desafios voltam'} amanhã, para fixar.</p>` : ''}</div></main>
-  <div class="pe"><button class="btn" data-a="ir:trilha">Ver a trilha</button>${k && prox === k + 1 && prox <= ULTIMA ? `<button class="btn claro" data-a="jogar:${prox}">Jogar a próxima</button>` : ''}</div></div>`, { ir, jogar: n => iniciar(+n) });
+  <div class="card"><span class="mut s">${k ? 'Hoje você aprendeu' : as ? 'Onde você está' : 'Muito bem'}</span><p style="font-size:18px;font-weight:800">${rico(conta)}</p>${novos ? `<p class="mut s" style="margin-top:6px">O que foi difícil volta amanhã, com outro problema.</p>` : ''}</div></main>
+  <div class="pe"><button class="btn" data-a="ir:${k ? 'trilha' : 'hoje'}">${k ? 'Ver a trilha' : 'Pronto'}</button>${k && prox === k + 1 && prox <= ULTIMA ? `<button class="btn claro" data-a="jogar:${prox}">Jogar a próxima</button>` : ''}</div></div>`, { ir, jogar: n => iniciar(+n) });
 }
 
 // ---------- programas ----------
@@ -412,6 +528,7 @@ function ajustes(novo) {
 // ---------- ligação geral ----------
 nuvem.aoSincronizar(novo => {
   if (!nuvem.conta()) { if (!$('#mail')) { if (S) guardarPasso(); entrada(nuvem.situacao()); } return; }
+  if (novo && met.preparar()) salvar();
   const s = $('#sit'); if (s) s.textContent = nuvem.situacao();
   const digitando = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   if (!E().nome || S || prog || digitando || folha.innerHTML) return;

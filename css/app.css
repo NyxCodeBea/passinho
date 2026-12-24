@@ -122,3 +122,16 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 
 .guia{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.guia li{display:flex;gap:12px}.guia i{flex:none;width:34px;height:34px;border-radius:50%;background:#FFD3E3;color:#7A2450;font:700 18px/34px var(--fd);text-align:center}.guia b,.guia span{display:block}.guia span{color:var(--mut)}
 .elo{display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* método de estudo */
+.op span{white-space:pre-wrap}.op.certa em{color:#176B4F}
+.coment{display:flex;flex-direction:column;gap:8px;padding:10px}.coment .cod{border-radius:16px;padding:10px 14px;font-size:16px}.coment p{margin:0;padding:0 6px 4px}
+.livre{width:100%;border:2px solid #D9CEF3;border-radius:17px;padding:12px 14px;background:#fff;font-size:17px;line-height:1.4;resize:none}.livre:focus{outline:0;border-color:var(--vio)}
+.segue>div{padding:4px 10px;border-radius:10px;border:2px solid transparent}.segue .aqui{border-color:var(--rosa);background:rgba(240,101,157,.18)}
+.valores{width:100%;border-collapse:collapse;font-size:16px}.valores td{padding:5px 4px;color:var(--mut)}.valores td:last-child{color:var(--ink);text-align:right;font-family:var(--mono);overflow-wrap:anywhere}
+.pecas button[aria-pressed=true]{background:var(--vio);color:#fff;box-shadow:0 5px 0 var(--deep)}
+.grade.menor{max-width:260px}button.cel{padding:0;border:3px solid transparent}.cel.sel1{border-color:var(--vio);background:#F6F3FF}.cel.boa{border-color:#1F8C68;background:#E8F8F0}
+.fita.fixa{min-height:0}.fita.fixa i{width:36px;height:36px;border-radius:12px;background:#E4DEFF;color:var(--deep);display:flex;align-items:center;justify-content:center}.fita.fixa .vale{background:#FFD3E3;color:#7A2450}
+.pe.meio{grid-template-columns:repeat(2,minmax(0,1fr))}.btn.rosa[aria-pressed=true]{background:#F0659D;color:#33244F}
+.mini span.s{font-size:12px}
+.grade.menor{grid-template-columns:repeat(var(--w),1fr)}.card .sete i{background:#E4DEFF}.card .sete .ok{background:var(--vio)}

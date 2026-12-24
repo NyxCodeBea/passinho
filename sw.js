@@ -1,7 +1,7 @@
 // O Passinho e o Traço ficam no mesmo endereço: aqui só se mexe nos caches que começam com "passinho-".
-const VERSAO = 'passinho-v7';
+const VERSAO = 'passinho-v8';
 const PYTHON = 'passinho-python-314.0.8';
-const BASE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/fases.js', 'js/jogo.js', 'js/estado.js', 'js/nuvem.js', 'js/cofre.js', 'js/professora.js', 'js/python.js', 'js/python-worker.js', 'js/mascote.js', 'icons/icone-180.png', 'icons/icone-192.png', ...['baloo-2-600', 'baloo-2-700', 'nunito-600', 'nunito-700', 'nunito-800', 'jetbrains-mono-600'].map(f => `fonts/${f}.woff2`)];
+const BASE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/fases.js', 'js/jogo.js', 'js/estado.js', 'js/nuvem.js', 'js/cofre.js', 'js/assuntos.js', 'js/metodo.js', 'js/professora.js', 'js/python.js', 'js/python-worker.js', 'js/mascote.js', 'icons/icone-180.png', 'icons/icone-192.png', ...['baloo-2-600', 'baloo-2-700', 'nunito-600', 'nunito-700', 'nunito-800', 'jetbrains-mono-600'].map(f => `fonts/${f}.woff2`)];
 const PY = ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'].map(f => 'vendor/pyodide/' + f);
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(VERSAO).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
