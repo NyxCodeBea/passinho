@@ -5,7 +5,7 @@ import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
 import * as py from './python.js';
 import { mascote } from './mascote.js';
-const VERSAO = '1.2.0';
+const VERSAO = '1.3.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -42,13 +42,26 @@ const nav = () => `<nav class="nav" aria-label="Menu">${MENU.map(([k, n, d]) => 
 const TELAS = { hoje, trilha, jogo: menuJogo, programas, ajustes };
 function ir(k) { S = null; prog = null; aba = k; TELAS[k](); }
 
-// ---------- começo ----------
+// ---------- entrada ----------
+// Sem entrar na conta, nada aparece: nem nome, nem progresso, nem programas.
+function entrada(msg = '') {
+  S = null; prog = null; aba = ''; fechar();
+  pintar(`<main class="tela f1"><form class="rola" id="fl" style="justify-content:center;gap:16px"><div style="width:min(210px,54vw);margin:auto auto 0">${mascote('oi', 'vivo')}</div>
+  <h1 tabindex="-1" style="font-size:36px;text-align:center">Passinho</h1>
+  <div class="card pilha"><label class="campo">E-mail<input id="mail" type="email" autocomplete="username" autocapitalize="off" required></label><label class="campo">Senha<input id="senha" type="password" autocomplete="current-password" required></label><p id="el" class="erro" role="alert">${esc(msg)}</p></div>
+  <button class="btn">Entrar</button><button type="button" class="peq" data-a="esqueci" style="margin:0 auto auto;background:none">Esqueci a senha</button></form></main>`, {
+    esqueci: async (_, b) => { const m = $('#mail').value.trim(), l = $('#el'); if (!m) { l.textContent = 'Escreva o seu e-mail primeiro.'; return; } b.disabled = true; try { await nuvem.esqueci(m); l.textContent = 'Se esse e-mail tiver conta, vai chegar um link. A senha nova é criada no Traço e vale nos dois.'; } catch { l.textContent = 'Sem internet agora. Tente de novo.'; } b.disabled = false; } }, false);
+  $('#fl').onsubmit = async ev => {
+    ev.preventDefault(); const b = $('#fl .btn'), l = $('#el'); b.disabled = true; b.textContent = 'Entrando...'; l.textContent = '';
+    try { await nuvem.entrar($('#mail').value, $('#senha').value); abrirApp(); } catch (x) { if (l.isConnected) { l.textContent = x.message; b.disabled = false; b.textContent = 'Entrar'; } }
+  };
+}
+function abrirApp() { if (!nuvem.conta()) return entrada(); E().nome ? ir('hoje') : comeco(); }
 function comeco() {
   pintar(`<main class="tela f1"><form class="rola" id="fn" style="justify-content:center;gap:18px"><div style="width:min(250px,64vw);margin:auto auto 0">${mascote('oi', 'vivo')}</div>
   <h1 tabindex="-1" style="font-size:32px;text-align:center">Oi! Vamos brincar?</h1><p style="text-align:center;font-size:17px;font-weight:700">Vou te ensinar Python desde o comecinho, um passinho por dia.</p>
   <label class="campo card">Como posso te chamar?<input id="nome" maxlength="24" autocomplete="given-name" required></label>
-  <button class="btn">Começar</button><button type="button" class="btn claro" data-a="login" style="margin-bottom:auto">Já tenho progresso salvo</button></form></main>`,
-  { login: () => { aba = 'ajustes'; ajustes(true); } }, false);
+  <button class="btn" style="margin-bottom:auto">Começar</button></form></main>`, {}, false);
   $('#fn').onsubmit = e => { e.preventDefault(); const n = $('#nome').value.trim(); if (!n) return; Object.assign(E(), { nome: n, tsNome: Date.now() }); salvar(); ir('hoje'); };
 }
 
@@ -353,35 +366,36 @@ function opcoesPrograma() {
 
 // ---------- ajustes ----------
 function ajustes(novo) {
-  const c = nuvem.conta();
+  const c = nuvem.conta(); if (!c) return entrada();
   pintar(`<div class="tela f2"><main class="rola"><h1 tabindex="-1" style="font-size:28px">Ajustes</h1>
-  <section class="card pilha"><h2 class="sec">Conta na nuvem</h2>${c ? `<p style="overflow-wrap:anywhere"><b>${esc(c.email)}</b></p><p class="mut" id="sit" role="status">${esc(nuvem.situacao())}</p><button class="peq" data-a="sinc">Sincronizar agora</button><button class="peq" data-a="sair" style="background:#FFE7F0;color:#7A2450">Sair da conta</button>`
-    : `<p class="mut">Entre com o mesmo e-mail e senha do Traço. Seu progresso fica salvo e aparece em qualquer aparelho.</p><form id="fl"><label class="campo">E-mail<input id="mail" type="email" autocomplete="username" autocapitalize="off" required></label><label class="campo">Senha<input id="senha" type="password" autocomplete="current-password" required></label><p id="el" class="erro" role="alert">${/Entre de novo/.test(nuvem.situacao()) ? 'Entre de novo na sua conta.' : ''}</p><button class="btn">Entrar</button></form>`}</section>
+  <section class="card pilha"><h2 class="sec">Conta na nuvem</h2><p style="overflow-wrap:anywhere"><b>${esc(c.email)}</b></p><p class="mut" id="sit" role="status">${esc(nuvem.situacao())}</p><button class="peq" data-a="sinc">Sincronizar agora</button><button class="peq" data-a="sair" style="background:#FFE7F0;color:#7A2450">Sair da conta</button></section>
   <section class="card pilha"><h2 class="sec">Professora IA</h2>${prof.temChave() ? `<p class="bom">Chave do Gemini salva.</p><p class="mut">Restam ${prof.restam()} de ${prof.LIMITE} perguntas hoje. A chave fica só neste aparelho.</p><button class="peq" data-a="semchave" style="background:#FFE7F0;color:#7A2450">Tirar a chave</button>`
     : `<p class="mut">Cole a chave grátis do Gemini para a professora explicar do seu jeito. Ela fica só neste aparelho.</p><form id="fk"><label class="campo">Chave do Gemini<input id="chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p id="ek" class="erro" role="alert"></p><button class="btn">Salvar chave</button></form>`}</section>
   <section class="card"><form id="fn"><h2 class="sec">Nomes</h2><label class="campo">O seu<input id="n1" maxlength="24" value="${esc(E().nome)}"></label><label class="campo">O da mascote<input id="n2" maxlength="24" value="${esc(E().mascote)}" placeholder="Você escolhe na fase 5"></label><button class="peq">Salvar nomes</button><p id="en" class="bom" role="status"></p></form></section>
-  <p class="dica s">Passinho ${VERSAO}</p></main>${E().nome ? nav() : '<div class="pe"><button class="btn claro" data-a="voltar">Voltar</button></div>'}</div>`, {
-    ir, voltar: comeco, sinc: () => { const p = nuvem.sincronizar(); $('#sit').textContent = nuvem.situacao(); return p; },
-    sair: () => { nuvem.sair(); ajustes(); }, semchave: () => { prof.tirarChave(); ajustes(); } }, novo !== false);
+  <p class="dica s">Passinho ${VERSAO}</p></main>${nav()}</div>`, {
+    ir, sinc: () => { const p = nuvem.sincronizar(); $('#sit').textContent = nuvem.situacao(); return p; },
+    sair: () => abrirFolha(`<h2>Sair da conta?</h2><p>Seu progresso fica guardado na nuvem. Neste aparelho, apago tudo do Passinho, até a chave do Gemini.</p><p id="es" class="erro" role="alert"></p><button class="btn rosa" data-a="sim">Sair e limpar</button><button class="btn claro" data-a="fechar">Ficar</button>`, { sim: async (_, b) => { b.disabled = true; b.textContent = 'Guardando tudo...'; try { await nuvem.sair(); entrada(); } catch (x) { if (b.isConnected) { $('#es').textContent = x.message; b.disabled = false; b.textContent = 'Sair e limpar'; } } } }), semchave: () => { prof.tirarChave(); ajustes(); } }, novo !== false);
   const ligar = (id, f) => { const x = $(id); if (x) x.onsubmit = async ev => { ev.preventDefault(); const b = x.querySelector('button'), t = b.textContent; b.disabled = true; b.textContent = 'Um momento...'; await f(); if (b.isConnected) { b.disabled = false; b.textContent = t; } }; };
-  ligar('#fl', async () => { $('#el').textContent = ''; try { await nuvem.entrar($('#mail').value, $('#senha').value); if (aba === 'ajustes') ajustes(); } catch (x) { if ($('#el')) $('#el').textContent = x.message; } });
   ligar('#fk', async () => { $('#ek').textContent = ''; try { await prof.salvarChave($('#chave').value); ajustes(); } catch (x) { if ($('#ek')) $('#ek').textContent = x.message; } });
   ligar('#fn', async () => { const a = $('#n1').value.trim(), b = $('#n2').value.trim(), s = E(); if (a && a !== s.nome) { s.nome = a; s.tsNome = Date.now(); } if (b !== s.mascote) { s.mascote = b; s.tsMasc = Date.now(); } salvar(); $('#en').textContent = 'Nomes salvos!'; });
 }
 
 // ---------- ligação geral ----------
 nuvem.aoSincronizar(novo => {
+  if (!nuvem.conta()) { if (!$('#mail')) { if (S) guardarPasso(); entrada(nuvem.situacao()); } return; }
   const s = $('#sit'); if (s) s.textContent = nuvem.situacao();
   const digitando = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   if (!E().nome || S || prog || digitando || folha.innerHTML) return;
-  if (novo && (aba === 'hoje' || aba === 'trilha' || aba === 'programas') && app.querySelector('.nav')) TELAS[aba](); else if (aba === 'ajustes' && (novo || !nuvem.conta())) ajustes(false);
+  if (novo && (aba === 'hoje' || aba === 'trilha' || aba === 'programas') && app.querySelector('.nav')) TELAS[aba](); else if (aba === 'ajustes' && novo) ajustes(false);
 });
 const vv = window.visualViewport; // a tela encolhe junto com o teclado do iPhone
 if (vv) { const f = () => { const k = innerHeight - vv.height > 120; document.documentElement.style.setProperty('--alt', k ? vv.height + 'px' : '100dvh'); if (k) scrollTo(0, 0); }; vv.addEventListener('resize', f); }
-addEventListener('pagehide', guardarPasso);
+addEventListener('pagehide', () => nuvem.conta() && guardarPasso());
 // No ícone da tela inicial, o iPhone às vezes já desconta a barra: evita somar o espaço de baixo duas vezes.
 if (navigator.standalone && screen.height - innerHeight > 20 && innerHeight > innerWidth) document.documentElement.style.setProperty('--sb', '0px');
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && E().nome && app.querySelector('.nav')) hoje(); });
-E().nome ? hoje() : comeco();
-nuvem.sincronizar();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && nuvem.conta() && E().nome && app.querySelector('.nav')) hoje(); });
+abrirApp();
+if (nuvem.conta()) nuvem.sincronizar();
+// saiu da conta em outra aba: fecha esta também
+addEventListener('storage', ev => { if (ev.key === 'passinho.nuvem' && !ev.newValue) location.reload(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

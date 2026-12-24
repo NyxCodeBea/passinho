@@ -11,6 +11,11 @@ function gravar() { try { localStorage.setItem(K, JSON.stringify(st)); salvou = 
 export function salvar() { gravar(); ouvintes.forEach(f => f()); }
 export function trocar(novo) { st = { ...vazio(), ...novo }; gravar(); }
 
+// Apaga tudo o que é do Passinho neste aparelho (e só dele: os outros apps ficam no mesmo endereço).
+export function limpar() {
+  st = vazio();
+  try { Object.keys(localStorage).filter(k => k.startsWith('passinho.')).forEach(k => localStorage.removeItem(k)); } catch {}
+}
 export const dia = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function maisDias(n, base = new Date()) { const d = new Date(base); d.setHours(12); d.setDate(d.getDate() + n); return dia(d); }
 export function sequencia() { let n = 0, i = st.dias[dia()] ? 0 : -1; while (st.dias[maisDias(i)]) { n++; i--; } return n; }

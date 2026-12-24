@@ -1,8 +1,9 @@
 // Conta e sincronização (Supabase). A chave abaixo é PÚBLICA e pode ficar no código:
 // quem protege os dados é a regra do banco, em que cada conta só lê e grava a própria linha.
-import { E, trocar, juntar, aoSalvar, dia } from './estado.js';
+import { E, trocar, juntar, aoSalvar, dia, limpar } from './estado.js';
 const URL_ = 'https://hxskchxnljvkictkpgih.supabase.co';
 const PUB = 'sb_publishable_kW43IRyYvWK1XbEkf2377Q_8sEGq1aX';
+const DONO = 'passinho.dono';  // de quem é o progresso guardado neste aparelho
 const SK = 'passinho.nuvem', TAB = '/rest/v1/passinho_progress';
 let sess = null, aviso = '', rodando = null, denovo = false, relogio = null, mudou = 0;
 try { sess = JSON.parse(localStorage.getItem(SK)); } catch {}
@@ -22,7 +23,10 @@ async function ficha() {
   if (Date.now() < sess.exp - 60000) return sess.a;
   const r = await pedir('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: sess.r }) });
   if (r.ok) { abrirSessao(await r.json()); return sess.a; }
-  if (r.status === 400 || r.status === 401 || r.status === 403) { sess = null; guardar(); throw new Error('Entre de novo na sua conta.'); }
+  if (r.status === 400 || r.status === 401 || r.status === 403) {
+    // outra aba pode ter renovado o acesso antes: usa o que ela guardou, em vez de desconectar
+    try { const s = JSON.parse(localStorage.getItem(SK)); if (s && s.r !== sess.r) { sess = s; return ficha(); } } catch {}
+    sess = null; guardar(); throw new Error('Entre de novo na sua conta.'); }
   throw new Error('nuvem ' + r.status);
 }
 export async function entrar(email, senha) {
@@ -34,9 +38,22 @@ export async function entrar(email, senha) {
     const m = String(j.msg || j.error_description || j.message || '').toLowerCase();
     throw new Error(m.includes('invalid login') ? 'E-mail ou senha errados.' : m.includes('not confirmed') ? 'Falta confirmar o e-mail na sua caixa de entrada.' : r.status === 429 ? 'Muitas tentativas. Espere alguns minutos.' : 'Não deu certo agora. Tente de novo.');
   }
+  // Conta diferente da que usou este aparelho: apaga o que ficou, para uma pessoa nunca ver nem herdar o progresso da outra.
+  const id = j.user?.id || ''; let dono = ''; try { dono = localStorage.getItem(DONO) || ''; } catch {}
+  if (dono && id && dono !== id) limpar();
+  try { localStorage.setItem(DONO, id); } catch {}
   abrirSessao(j); await sincronizar();
 }
-export function sair() { const a = sess?.a; sess = null; aviso = ''; guardar(); if (a) pedir('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + a } }).catch(() => {}); avisar(false); }
+// Sair de verdade: primeiro garante que tudo subiu, depois apaga o progresso e a chave deste aparelho.
+export async function sair() {
+  clearTimeout(relogio); if (rodando) await rodando; await sincronizar(); clearTimeout(relogio);
+  if (!sess) throw new Error('Entre de novo na sua conta.'); // acesso venceu: trava, mas não apaga nada
+  if (aviso) throw new Error('Preciso de internet para guardar tudo antes de sair. Tente de novo daqui a pouco.');
+  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar();
+  if (a) pedir('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + a } }).catch(() => {});
+}
+// A senha é a mesma do Traço, e é lá que a senha nova é criada.
+export async function esqueci(email) { await pedir('/auth/v1/recover?redirect_to=' + encodeURIComponent('https://nyxcodebea.github.io/traco/'), { method: 'POST', body: JSON.stringify({ email: email.trim() }) }); }
 
 async function enviar(a, keepalive) {
   const r = await pedir(TAB + '?on_conflict=user_id', { method: 'POST', keepalive, headers: { Authorization: 'Bearer ' + a, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ data: E(), updated_at: new Date().toISOString() }) });
