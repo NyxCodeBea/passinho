@@ -95,7 +95,7 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 @keyframes cai{from{transform:translateY(-30px) rotate(0)}to{transform:translateY(105vh) rotate(520deg)}}
 .conf{position:absolute;top:0;width:10px;height:15px;border-radius:3px;pointer-events:none;animation:cai 2.8s ease-in both}
 /* folha */
-#folha:not(:empty){position:fixed;inset:0;background:rgba(51,36,79,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+#folha:not(:empty){position:fixed;inset:0 0 auto;height:var(--alt);background:rgba(51,36,79,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
 .fl{background:#FFF7FB;width:100%;max-width:480px;max-height:88dvh;overflow-y:auto;border-radius:30px 30px 0 0;padding:22px 18px calc(22px + var(--sb));display:flex;flex-direction:column;gap:14px;animation:sobe .22s ease-out}.fl h2{font-size:24px}
 @keyframes sobe{from{transform:translateY(40px);opacity:0}}
 @media(max-width:350px){.rola{padding-left:14px;padding-right:14px}.fala{gap:4px}.dias i{width:32px;height:32px}}

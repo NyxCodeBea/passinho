@@ -10,7 +10,7 @@ import * as py from './python.js';
 import { mascote } from './mascote.js';
 // Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
 if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
-const VERSAO = '1.5.0';
+const VERSAO = '1.5.1';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -358,17 +358,14 @@ function surpresa() { if (MUNDOS.some((_, m) => vezDe(m))) return 0; let n = TOT
 const podeJogar = n => feito(n) || (jogadasHoje() < POR_DIA && (n > TOTAL ? n === surpresa() : livre(mundoDe(n)) && vezDe(mundoDe(n)) === n));
 function menuJogo() {
   const j = E().jogo, hj = jogadasHoje(), cheio = hj >= POR_DIA;
-  const abertos = MUNDOS.map((_, m) => m).filter(livre), falta = abertos.filter(vezDe).sort((a, b) => b - a), n = falta.length ? vezDe(falta[0]) : surpresa();
-  const prox = MUNDOS.findIndex((_, m) => !livre(m));
+  const abertos = MUNDOS.map((_, m) => m).filter(livre), falta = abertos.filter(vezDe), n = falta.length ? vezDe(falta[0]) : surpresa();
   const fala = !abertos.length ? 'Termine a fase 1 da trilha e venha brincar comigo!' : cheio ? 'Dez níveis hoje! Amanhã tem mais dez.' : !n ? 'Você fez todos os níveis abertos! Avance na trilha para abrir mais.' : hj ? 'Mais uma maçã?' : 'Estou com fome! Vamos?';
   const mundo = m => { const w = MUNDOS[m], ok = livre(m), vez = vezDe(m);
     return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${w.nome}</h2><p class="mut s">${ok ? w.diz : 'Abre com a fase ' + w.fase + ' da trilha'}</p></div>${ok ? (vez ? '' : I.ok) : I.cadeado}</div>${ok ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = m * 10 + q + 1, est = j.est[k] || 0; return `<button data-a="nivel:${k}" class="${est ? 'feito' : k === vez ? 'vez' : ''}" ${podeJogar(k) ? '' : 'disabled'} aria-label="Nível ${k}${est ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${est ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ''}</span></button>`; }).join('')}</div>` : ''}</section>`; };
-  // primeiro o que falta jogar (do mais novo para o mais antigo), depois o próximo a abrir e os completos
-  const ordem = [...falta, ...(prox >= 0 ? [prox] : []), ...abertos.filter(m => !vezDe(m)).reverse(), ...MUNDOS.keys()].filter((x, i, a) => a.indexOf(x) === i);
   pintar(`<div class="tela f2"><main class="rola"><div class="lin"><h1 tabindex="-1" style="font-size:28px">Joguinho</h1><div class="fogo" role="img" aria-label="${hj} de ${POR_DIA} níveis novos hoje">${I.maca.replace('class="fr"', 'width="26" height="26"')}${hj} de ${POR_DIA}</div></div>
   <div class="fala">${mascote(cheio ? 'festa' : 'oi', 'vivo')}<div class="bolha">${fala}</div></div>
   ${cheio ? '' : n ? `<button class="btn" data-a="nivel:${n}">Jogar o nível ${n}</button>` : '<button class="btn" data-a="ir:trilha">Ir para a trilha</button>'}
-  ${Object.keys(j.est).length ? '<p class="dica s">Os níveis feitos podem ser repetidos à vontade</p>' : ''}${ordem.map(mundo).join('')}</main>${nav()}</div>`, { ir, nivel: k => jogarNivel(+k) });
+  ${Object.keys(j.est).length ? '<p class="dica s">Os níveis feitos podem ser repetidos à vontade</p>' : ''}${MUNDOS.map((_, m) => mundo(m)).join('')}</main>${nav()}</div>`, { ir, nivel: k => jogarNivel(+k) });
 }
 function jogarNivel(n) {
   if (!podeJogar(n)) return ir('jogo');
@@ -534,11 +531,15 @@ nuvem.aoSincronizar(novo => {
   if (!E().nome || S || prog || digitando || folha.innerHTML) return;
   if (novo && (aba === 'hoje' || aba === 'trilha' || aba === 'programas') && app.querySelector('.nav')) TELAS[aba](); else if (aba === 'ajustes' && novo) ajustes(false);
 });
-const vv = window.visualViewport; // a tela encolhe junto com o teclado do iPhone
-if (vv) { const f = () => { const k = innerHeight - vv.height > 120; document.documentElement.style.setProperty('--alt', k ? vv.height + 'px' : '100dvh'); if (k) scrollTo(0, 0); }; vv.addEventListener('resize', f); }
+// Altura da tela. Encolhe junto com o teclado do iPhone. No ícone da tela inicial, o iPhone às vezes informa
+// uma altura sem a barra de cima, e sobrava um vazio embaixo: nesse caso vale a altura real do aparelho.
+const vv = window.visualViewport;
+function medir() {
+  const k = vv && innerHeight - vv.height > 120, falta = screen.height - innerHeight, curto = navigator.standalone && innerHeight > innerWidth && falta > 20 && falta < 100;
+  document.documentElement.style.setProperty('--alt', k ? vv.height + 'px' : curto ? screen.height + 'px' : '100dvh'); if (k || curto) scrollTo(0, 0);
+}
+medir(); addEventListener('resize', medir); vv?.addEventListener('resize', medir);
 addEventListener('pagehide', () => nuvem.conta() && guardarPasso());
-// No ícone da tela inicial, o iPhone às vezes já desconta a barra: evita somar o espaço de baixo duas vezes.
-if (navigator.standalone && screen.height - innerHeight > 20 && innerHeight > innerWidth) document.documentElement.style.setProperty('--sb', '0px');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && nuvem.conta() && E().nome && app.querySelector('.nav')) hoje(); });
 await cofre.carregar();
 abrirApp();
