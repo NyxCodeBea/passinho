@@ -6,7 +6,15 @@ const SETUP = `
 import sys, io, ast, builtins, traceback
 class _Parou(BaseException): pass
 class _Pergunta(BaseException): pass
-def _rodar(codigo, respostas, limite):
+def _rodar(codigo, respostas, limite, jogo=False):
+    passos_dados = []
+    def comando(k):
+        def anda(casas=1):
+            if isinstance(casas, bool) or not isinstance(casas, int): raise TypeError('casas precisa ser numero inteiro')
+            linha_ = sys._getframe(1).f_lineno
+            for _ in range(max(0, min(casas, 30))): passos_dados.append([k, linha_])
+            if len(passos_dados) > 80: raise _Parou()
+        return anda
     saida = io.StringIO(); fila = list(respostas); passos = 0
     def espia(frame, evento, arg):
         nonlocal passos
@@ -23,7 +31,7 @@ def _rodar(codigo, respostas, limite):
     try:
         prog = compile(codigo, 'aluna', 'exec')
         sys.settrace(espia)
-        try: exec(prog, {'__name__': '__main__'})
+        try: exec(prog, {'__name__': '__main__', **({'direita': comando('D'), 'esquerda': comando('E'), 'cima': comando('C'), 'baixo': comando('B')} if jogo else {})})
         finally: sys.settrace(None)
     except _Parou: tipo = 'parou'
     except _Pergunta as e: tipo, detalhe = 'pergunta', str(e)
@@ -33,7 +41,7 @@ def _rodar(codigo, respostas, limite):
         for q in traceback.extract_tb(e.__traceback__):
             if q.filename == 'aluna': linha = q.lineno
     finally: sys.stdout, builtins.input = antes
-    return [tipo, saida.getvalue()[:20000], detalhe, linha]
+    return [tipo, saida.getvalue()[:20000], detalhe, linha, passos_dados]
 `;
 let rodar;
 const pronto = (async () => {
@@ -47,8 +55,8 @@ onmessage = async ({ data }) => {
   await pronto;
   const t = performance.now();
   try {
-    const r = rodar(data.codigo, data.respostas || [], data.limite || 200000);
-    const [tipo, saida, detalhe, linha] = r.toJs(); r.destroy();
-    postMessage({ id: data.id, tipo, saida, detalhe, linha, ms: performance.now() - t });
+    const r = rodar(data.codigo, data.respostas || [], data.limite || 200000, !!data.jogo);
+    const [tipo, saida, detalhe, linha, passos] = r.toJs(); r.destroy();
+    postMessage({ id: data.id, tipo, saida, detalhe, linha, passos, ms: performance.now() - t });
   } catch (e) { postMessage({ id: data.id, tipo: 'erro', saida: '', detalhe: String(e), linha: 0, ms: 0 }); }
 };

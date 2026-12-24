@@ -13,13 +13,13 @@ export function abrir() {
     };
   });
 }
-export async function rodar(codigo, respostas = []) {
+export async function rodar(codigo, respostas = [], jogo = false) {
   try { await abrir(); } catch { return { tipo: 'falha', saida: '', detalhe: '', linha: 0 }; }
   return new Promise(ok => {
     const id = ++seq;
     const t = setTimeout(() => { espera.delete(id); try { w.terminate(); } catch {} w = null; abrindo = null; abrir().catch(() => {}); ok({ tipo: 'parou', saida: '', detalhe: '', linha: 0 }); }, 12000);
     espera.set(id, r => { clearTimeout(t); ok(r); });
-    w.postMessage({ id, codigo, respostas });
+    w.postMessage({ id, codigo, respostas, jogo });
   });
 }
 // Troca as aspas curvas do teclado do iPhone pelas que o Python entende.
@@ -29,6 +29,9 @@ export function traduzir(r) {
   if (r.tipo === 'falha') return 'O Python não abriu. Confira a internet e toque em Rodar de novo.';
   if (r.tipo === 'parou') return 'Seu código não parava nunca, então eu parei. Procure o que se repete sem fim.';
   let m;
+  if (r.jogo && (m = d.match(/NameError: name '(.+?)' is not defined/)) && /^(dir|esq|cim|bai|sob|sub|des)/i.test(m[1])) return `${l}não conheço \`${m[1]}\`. Os comandos são \`direita\`, \`esquerda\`, \`cima\` e \`baixo\`, em minúsculas.`;
+  if (/not callable/.test(d)) return `${l}esse nome virou caixinha e deixou de ser comando. Dê outro nome para a caixinha.`;
+  if (/casas precisa/.test(d)) return `${l}dentro dos parênteses vai um número inteiro, sem aspas.`;
   if ((m = d.match(/NameError: name '(.+?)' is not defined/))) { const n = m[1]; return n.toLowerCase() === 'print' ? `${l}escreva \`print\` tudo em minúsculas.` : `${l}não conheço \`${n}\`. Se é uma frase, ponha aspas. Se é uma caixinha, confira o nome.`; }
   if (/unterminated string|EOL while/.test(d)) return `${l}faltou fechar as aspas.`;
   if (/was never closed/.test(d)) return `${l}abriu um parêntese e não fechou.`;

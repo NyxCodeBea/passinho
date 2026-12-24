@@ -1,11 +1,11 @@
 import { FASES, SEMANAS, MESES, NOMES, ULTIMA, ETAPA } from './fases.js';
 import { E, salvar, dia, sequencia, semana, proximaFase, paraRevisar, marcarErro, marcarAcerto, jogadasHoje, venceuNivel } from './estado.js';
-import { MUNDOS, POR_DIA, mundoDe, nivel, andar, estrelas } from './jogo.js';
+import { MUNDOS, POR_DIA, TOTAL, mundoDe, nivel, andar, estrelas } from './jogo.js';
 import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
 import * as py from './python.js';
 import { mascote } from './mascote.js';
-const VERSAO = '1.1.0';
+const VERSAO = '1.2.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -137,13 +137,15 @@ const CORPO = {
     const [px, py_] = T.pos || e.ini, cel = [];
     for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) { const eu = x === px && y === py_, m = x === e.fim[0] && y === e.fim[1], p = e.pedras.some(q => q[0] === x && q[1] === y), s = (e.estrelas || []).findIndex(q => q[0] === x && q[1] === y); cel.push(`<div class="cel">${eu ? mascote(T.ok ? 'cabecaFeliz' : 'cabeca') : m ? I.maca : p ? I.pedra : s >= 0 && !T.pegas?.has(s) ? I.astro : ''}</div>`); }
     const cur = T.cur < T.cmds.length && !T.anda && !T.ok ? T.cur : -1;
-    return `<div class="grade" style="--w:${e.w};--h:${e.h}">${cel.join('')}</div><div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `${i === cur ? '<i class="cur"></i>' : ''}<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${e.exato && !T.ok ? `<p class="dica">${T.cmds.length} de ${e.max} ordens</p>` : ''}${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
+    const grade = `<div class="grade" style="--w:${e.w};--h:${e.h}">${cel.join('')}</div>`;
+    if (e.cod) return grade + editor(T.cod, Math.min(6, Math.max(4, e.solucao.split('\n').length)), true);
+    return `${grade}<div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `${i === cur ? '<i class="cur"></i>' : ''}<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${e.exato && !T.ok ? `<p class="dica">${T.cmds.length} de ${e.max} ordens</p>` : ''}${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
   },
   completar: () => { let v = -1; return `<div class="cod">${e.partes.map(p => p === null ? (v++, `<button class="vaga ${T.vagas[v] === null ? '' : 'cheia'}" data-a="vaga:${v}" aria-label="${T.vagas[v] === null ? 'Espaço vazio' : 'Tirar ' + esc(e.pecas[T.vagas[v]])}" ${semResposta()}>${T.vagas[v] === null ? '' : esc(e.pecas[T.vagas[v]])}</button>`) : esc(p)).join('')}</div>${T.ok ? '' : `<div class="pecas">${T.banco.map(i => `<button data-a="peca:${i}" ${T.vagas.includes(i) ? 'disabled' : ''}>${esc(e.pecas[i])}</button>`).join('')}</div>`}`; },
   codigo: () => `<div class="card some">${rico(e.enunciado)}</div>${editor(T.cod, e.linhas || 3)}`,
 };
 const TECLAS = [['"', 'Aspas'], ['(', 'Abre parêntese'], [')', 'Fecha parêntese'], ['=', 'Igual'], [',', 'Vírgula'], [':', 'Dois pontos']];
-const editor = (c, min) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div><div class="teclas">${TECLAS.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}<div class="teclas">${TECLAS.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
 function ligarEditor(mudou) {
   const t = $('#cod'); if (!t) return;
   const ajusta = () => { const n = Math.max(+t.dataset.min, t.value.split('\n').length); t.rows = n; t.previousElementSibling.textContent = [...Array(n).keys()].map(i => i + 1).join('\n'); };
@@ -154,18 +156,20 @@ function ligarEditor(mudou) {
 }
 const tecla = (_, b) => { const t = $('#cod'); t.focus({ preventScroll: true }); t.setRangeText(b.dataset.s, t.selectionStart, t.selectionEnd, 'end'); t.oninput(); };
 
+// Escreve o comando em uma linha nova e deixa o cursor dentro dos parênteses.
+const comando = k => { const t = $('#cod'); t.focus({ preventScroll: true }); const v = t.value, p = t.selectionStart, ini = v.lastIndexOf('\n', p - 1) + 1, f = v.indexOf('\n', p), fim = f < 0 ? v.length : f, cheia = v.slice(ini, fim).trim(), txt = (cheia ? '\n' : '') + k + '()'; t.setSelectionRange(fim, fim); t.setRangeText(txt, fim, fim, 'end'); t.setSelectionRange(fim + txt.length - 1, fim + txt.length - 1); t.oninput(); };
 function desenhar(novo) {
-  const y = novo ? 0 : app.querySelector('.rola')?.scrollTop || 0, conv = e.t === 'conversa', rodar = e.t === 'codigo', foco = novo ? null : document.activeElement?.dataset?.a;
+  const y = novo ? 0 : app.querySelector('.rola')?.scrollTop || 0, conv = e.t === 'conversa', rodar = e.t === 'codigo' || !!e.cod, foco = novo ? null : document.activeElement?.dataset?.a;
   const pct = S.jogo ? Math.min(100, 100 * jogadasHoje() / POR_DIA) : Math.round(100 * (S.pos + (T.ok ? 1 : 0)) / S.fila.length);
   const fala = `<div class="fala ${rodar ? 'some' : ''}">${mascote(T.pose)}<div class="bolha" role="status">${T.revendo && T.fala === e.fala ? '<span class="s mut">Vamos rever</span><br>' : ''}${T.bruto ? `<b style="font:700 22px/1.3 var(--fd);white-space:pre-wrap">${esc(T.bruto)}</b><br>` : ''}${T.ganhou ? `<span class="tresest" role="img" aria-label="${T.ganhou} de 3 estrelas">${[1, 2, 3].map(k => `<i class="${k <= T.ganhou ? 'ok' : ''}">${I.estrela}</i>`).join('')}</span>` : ''}${rico(T.fala)}</div></div>`;
-  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="${S.jogo ? 'Sair do jogo' : 'Sair da fase'}">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.jogo ? 'Nível ' + S.jogo : `${S.pos + 1} de ${S.fila.length}`}</b></div>
-  <h1 class="tit" tabindex="-1">${esc(e.titulo)}</h1>${rodar ? CORPO.codigo() + fala : fala + CORPO[e.t]()}</main>
+  pintar(`<div class="tela f2 ${e.t === "caminho" ? "tab" : ""} ${e.cod ? "tabcod" : ""}"><main class="rola"><div class="barra"><button class="fecha" data-a="sair" aria-label="${S.jogo ? 'Sair do jogo' : 'Sair da fase'}">${I.x}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da fase"><i style="width:${pct}%"></i></div><b>${S.jogo ? 'Nível ' + S.jogo : `${S.pos + 1} de ${S.fila.length}`}</b></div>
+  <h1 class="tit ${e.cod ? 'some' : ''}" tabindex="-1">${esc(e.titulo)}</h1>${e.t === 'codigo' ? CORPO.codigo() + fala : fala + CORPO[e.t]()}</main>
   <div class="pe ${T.ok ? '' : 'dois'}">${T.ok ? '<button class="btn" data-a="segue">' + (S.jogo ? 'Próximo nível' : 'Continuar') + '</button>' : conv ? '<button class="btn rosa" data-a="outro">Como?</button><button class="btn" data-a="segue">Entendi</button>' : `<button class="btn rosa" data-a="pista">Pista</button><button class="btn" data-a="testar" ${pronto() ? '' : 'disabled'}>${T.roda ? 'Rodando...' : rodar ? 'Rodar' : 'Testar'}</button>`}</div></div>`, ACOES, novo);
   const r = app.querySelector('.rola'); r.scrollTop = y;
   if (rodar) ligarEditor(v => { T.cod = v; });
   if (foco) app.querySelector(`[data-a="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
-function pronto() { if (T.roda || T.anda) return false; return e.t === 'escolha' || e.t === 'erro' ? T.sel !== undefined : e.t === 'completar' ? !T.vagas.includes(null) : e.t === 'caminho' ? T.cmds.length > 0 : true; }
+function pronto() { if (T.roda || T.anda) return false; return e.t === 'escolha' || e.t === 'erro' ? T.sel !== undefined : e.t === 'completar' ? !T.vagas.includes(null) : e.t === 'caminho' && !e.cod ? T.cmds.length > 0 : true; }
 function falha(msg) {
   T.falhas++; T.pose = 'pensa'; T.fala = msg; T.bruto = '';
   if (e.id && !S.erros[e.id]) { S.erros[e.id] = 1; marcarErro(e.id); if (!T.revendo) { S.extra[e.chave] = S.fila.length; S.fila.push(e.chave); } guardarPasso(); if (!S.fase) salvar(); }
@@ -180,7 +184,7 @@ function acerto(bruto) {
 const VEZ = ['Quase! Olhe com calma e tente de novo.', 'Ainda não. Que tal uma pista?', 'Está difícil? Toque em Pista que eu ajudo.'];
 const quase = () => VEZ[Math.min(T.falhas, 2)];
 const ACOES = {
-  sair: () => S.jogo ? ir('jogo') : sairPartida(), tecla,
+  sair: () => S.jogo ? ir('jogo') : sairPartida(), tecla, comando,
   segue: () => { if (S.jogo) return seguirJogo(); S.pos++; guardarPasso(); etapa(); },
   outro: () => ajuda(true), pista: () => ajuda(false),
   marcar: i => { T.sel = +i; T.errou = undefined; desenhar(); },
@@ -196,15 +200,31 @@ const TESTE = {
   ordem: () => { T.sel = undefined; const i = T.ordem.findIndex((v, k) => e.itens[v] !== e.itens[k]); i < 0 ? acerto() : falha(`Quase! Olhe o passo ${i + 1}. Dá para fazer isso agora?`); },
   completar: () => { if (T.vagas.every((v, i) => e.pecas[v] === e.certo[i])) return acerto(); falha(quase()); },
   caminho: async () => {
-    const t = T, r = andar(e, t.cmds), ritmo = S.jogo ? 260 : 380; Object.assign(t, { anda: true, pos: [...e.ini], bug: undefined, cur: undefined, pegas: new Set() });
+    const t = T; let res = null;
+    if (e.cod) {
+      $('#cod')?.blur(); t.pos = null; t.pegas = null; t.bruto = '';
+      if (!t.cod.trim()) { t.fala = 'Ainda não há código. Que tal começar com `direita()`?'; return desenhar(); }
+      t.roda = true; t.fala = 'Lendo o seu código...'; desenhar();
+      res = t.r = await py.rodar(t.cod, [], true); if (T !== t || !S) return; t.roda = false; res.jogo = true;
+      if (res.tipo === 'falha') { t.fala = py.traduzir(res); return desenhar(); }
+      if (res.tipo === 'pergunta') return falha('Por enquanto, vamos sem `input`. Ele chega na semana 3!');
+      if (res.tipo !== 'ok') return falha(py.traduzir(res));
+      const solto = t.cod.match(/^\s*(direita|esquerda|cima|baixo)\s*$/m);
+      if (solto) return falha(`Faltaram os parênteses: escreva \`${solto[1]}()\`.`);
+      if (!res.passos.length) return falha('Não saí do lugar! Escreva um comando, como `direita()`.');
+      t.cmds = res.passos.map(q => q[0]); app.querySelector('.rola')?.scrollTo(0, 0);
+    }
+    const onde = i => res ? `linha ${res.passos[i][1]}` : `ordem ${i + 1}`;
+    const r = andar(e, t.cmds), ritmo = S.jogo ? 260 : 380; Object.assign(t, { anda: true, pos: [...e.ini], bug: undefined, cur: undefined, pegas: new Set() });
     for (let i = 0; i < r.passos.length; i++) {
       t.agora = i; t.pos = r.passos[i]; (e.estrelas || []).forEach((q, k) => { if (q[0] === t.pos[0] && q[1] === t.pos[1]) t.pegas.add(k); });
       desenhar(); await pausa(ritmo); if (T !== t || !S) return;
     }
     if (r.bate !== undefined) { t.agora = undefined; t.bug = r.bate; desenhar(); await pausa(450); if (T !== t || !S) return; }
     t.anda = false; t.agora = undefined;
-    if (r.ok) { if (S.jogo) { t.ganhou = estrelas(e, t.cmds.length); venceuNivel(S.jogo, t.ganhou); } return acerto(); }
-    falha(r.bate !== undefined ? `${r.por === 'fora' ? 'Opa, eu ia sair do tabuleiro' : 'Ai, bati na pedra'} na ordem ${r.bate + 1}!` : r.chegou ? 'Cheguei à maçã, mas ficou estrela para trás!' : 'Parei antes da maçã. Que ordem está faltando ou sobrando?');
+    if (r.ok && e.regra) { const c = e.regra(t.cod, res); if (c !== true) { falha(c); if (res.saida.trim()) { T.bruto = res.saida.trim().slice(0, 120); desenhar(); } return; } }
+    if (r.ok) { if (S.jogo) { t.ganhou = estrelas(e, t.cmds.length); venceuNivel(S.jogo, t.ganhou); } return acerto(res?.saida.trim().slice(0, 120)); }
+    falha(r.bate !== undefined ? `${r.por === 'fora' ? 'Opa, eu ia sair do tabuleiro' : 'Ai, bati na pedra'} na ${onde(r.bate)}!` : r.chegou ? 'Cheguei à maçã, mas ficou estrela para trás!' : e.cod ? 'Parei antes da maçã. Que linha está faltando ou com o número errado?' : 'Parei antes da maçã. Que ordem está faltando ou sobrando?');
   },
   codigo: async () => {
     const t = T; $('#cod')?.blur(); if (!t.cod.trim()) { t.fala = 'Ainda não há código. Escreva algo primeiro!'; return desenhar(); }
@@ -222,31 +242,31 @@ const TESTE = {
 };
 
 // ---------- joguinho da maçã ----------
-const aberto = n => !!E().feitas[mundoDe(n) + 1];
+const feito = n => !!E().jogo.est[n];
+const livre = m => !!E().feitas[MUNDOS[m].fase];
+const vezDe = m => { for (let q = 1; q <= 10; q++) if (!feito(m * 10 + q)) return m * 10 + q; return 0; }; // próximo nível do mundo
+function surpresa() { if (MUNDOS.some((_, m) => vezDe(m))) return 0; let n = TOTAL + 1; while (feito(n)) n++; return n; }
+const podeJogar = n => feito(n) || (jogadasHoje() < POR_DIA && (n > TOTAL ? n === surpresa() : livre(mundoDe(n)) && vezDe(mundoDe(n)) === n));
 function menuJogo() {
-  const j = E().jogo, n = j.n + 1, hj = jogadasHoje(), abre = aberto(n), cheio = hj >= POR_DIA, w = mundoDe(n);
-  const fala = !E().feitas[1] ? 'Termine a fase 1 da trilha e venha brincar comigo!' : cheio ? 'Dez níveis hoje! Amanhã tem mais dez.' : !abre ? 'Você fez todos os níveis abertos! Avance na trilha para abrir mais.' : hj ? 'Mais uma maçã?' : 'Estou com fome! Vamos?';
-  const mundos = MUNDOS.map((m, i) => {
-    const livre = !!E().feitas[i + 1];
-    return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${m.nome}</h2><p class="mut s">${livre ? m.diz : 'Abre com a fase ' + (i + 1) + ' da trilha'}</p></div>${livre ? '' : I.cadeado}</div>${livre ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = i * 10 + q + 1, est = j.est[k] || 0, feito = k <= j.n; return `<button data-a="nivel:${k}" class="${feito ? 'feito' : k === n ? 'vez' : ''}" ${feito || (k === n && !cheio) ? '' : 'disabled'} aria-label="Nível ${k}${feito ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${feito ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ''}</span></button>`; }).join('')}</div>` : ''}</section>`;
-  });
-  const ordem = [w, ...MUNDOS.keys()].filter((x, i, a) => a.indexOf(x) === i);
+  const j = E().jogo, hj = jogadasHoje(), cheio = hj >= POR_DIA;
+  const abertos = MUNDOS.map((_, m) => m).filter(livre), falta = abertos.filter(vezDe).sort((a, b) => b - a), n = falta.length ? vezDe(falta[0]) : surpresa();
+  const prox = MUNDOS.findIndex((_, m) => !livre(m));
+  const fala = !abertos.length ? 'Termine a fase 1 da trilha e venha brincar comigo!' : cheio ? 'Dez níveis hoje! Amanhã tem mais dez.' : !n ? 'Você fez todos os níveis abertos! Avance na trilha para abrir mais.' : hj ? 'Mais uma maçã?' : 'Estou com fome! Vamos?';
+  const mundo = m => { const w = MUNDOS[m], ok = livre(m), vez = vezDe(m);
+    return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${w.nome}</h2><p class="mut s">${ok ? w.diz : 'Abre com a fase ' + w.fase + ' da trilha'}</p></div>${ok ? (vez ? '' : I.ok) : I.cadeado}</div>${ok ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = m * 10 + q + 1, est = j.est[k] || 0; return `<button data-a="nivel:${k}" class="${est ? 'feito' : k === vez ? 'vez' : ''}" ${podeJogar(k) ? '' : 'disabled'} aria-label="Nível ${k}${est ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${est ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ''}</span></button>`; }).join('')}</div>` : ''}</section>`; };
+  // primeiro o que falta jogar (do mais novo para o mais antigo), depois o próximo a abrir e os completos
+  const ordem = [...falta, ...(prox >= 0 ? [prox] : []), ...abertos.filter(m => !vezDe(m)).reverse(), ...MUNDOS.keys()].filter((x, i, a) => a.indexOf(x) === i);
   pintar(`<div class="tela f2"><main class="rola"><div class="lin"><h1 tabindex="-1" style="font-size:28px">Joguinho</h1><div class="fogo" role="img" aria-label="${hj} de ${POR_DIA} níveis novos hoje">${I.maca.replace('class="fr"', 'width="26" height="26"')}${hj} de ${POR_DIA}</div></div>
   <div class="fala">${mascote(cheio ? 'festa' : 'oi', 'vivo')}<div class="bolha">${fala}</div></div>
-  ${!E().feitas[1] || (!abre && !cheio) ? '<button class="btn" data-a="ir:trilha">Ir para a trilha</button>' : cheio ? '' : `<button class="btn" data-a="nivel:${n}">Jogar o nível ${n}</button>`}
-  ${j.n ? '<p class="dica s">Os níveis feitos podem ser repetidos à vontade</p>' : ''}${ordem.map(i => mundos[i]).join('')}</main>${nav()}</div>`, { ir, nivel: k => jogarNivel(+k) });
+  ${cheio ? '' : n ? `<button class="btn" data-a="nivel:${n}">Jogar o nível ${n}</button>` : '<button class="btn" data-a="ir:trilha">Ir para a trilha</button>'}
+  ${Object.keys(j.est).length ? '<p class="dica s">Os níveis feitos podem ser repetidos à vontade</p>' : ''}${ordem.map(mundo).join('')}</main>${nav()}</div>`, { ir, nivel: k => jogarNivel(+k) });
 }
 function jogarNivel(n) {
-  const j = E().jogo;
-  if (n > j.n && (n !== j.n + 1 || !aberto(n) || jogadasHoje() >= POR_DIA)) return ir('jogo');
+  if (!podeJogar(n)) return ir('jogo');
   prog = null; aba = 'jogo'; e = nivel(n); S = { jogo: n, fase: 0, fila: ['jogo'], pos: 0, erros: {}, extra: {} };
-  T = { fala: e.fala, pose: 'pensa', falhas: 0, pistas: 0, ok: false, cmds: [...(e.cmds || [])] }; desenhar(true);
+  T = { fala: e.fala, pose: 'pensa', falhas: 0, pistas: 0, ok: false, cmds: [...(e.cmds || [])], cod: e.inicio || '' }; if (e.cod) aquecer(); desenhar(true);
 }
-function seguirJogo() {
-  const n = S.jogo + 1, j = E().jogo;
-  if (n <= j.n || (aberto(n) && jogadasHoje() < POR_DIA)) return jogarNivel(n);
-  ir('jogo');
-}
+function seguirJogo() { const n = S.jogo + 1; if ((n % 10 !== 1 || n > TOTAL + 1) && podeJogar(n)) return jogarNivel(n); ir('jogo'); }
 
 // ---------- ajuda ----------
 function contexto() {
@@ -256,7 +276,7 @@ function contexto() {
   if (e.t === 'erro') p.push(`Passos: ${e.itens.join(' | ')}. O errado é: ${e.itens[e.certo]}.`);
   if (e.t === 'ordem') p.push(`Ordem certa: ${e.itens.join(' > ')}. Ordem dela agora: ${T.ordem.map(i => e.itens[i]).join(' > ')}.`);
   if (e.t === 'completar') p.push(`Linha com espaços: ${e.partes.map(x => x ?? '___').join('')}. Peças certas, na ordem: ${e.certo.join('  ')}.`);
-  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.` + (e.estrelas?.length ? ` Antes da maçã precisa passar nas estrelas: ${e.estrelas.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ')}.` : '') + (e.sol ? ` Um caminho certo: ${e.sol.map(c => SETA[c][0]).join(', ')}. Máximo de ordens: ${e.max}.` : ''));
+  if (e.t === 'caminho') p.push(`Tabuleiro ${e.w} por ${e.h}, mascote na coluna ${e.ini[0] + 1} linha ${e.ini[1] + 1}, maçã na coluna ${e.fim[0] + 1} linha ${e.fim[1] + 1}, pedras: ${e.pedras.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ') || 'nenhuma'}. ${e.cod ? `Ela escreve em Python com os comandos direita(), esquerda(), cima() e baixo(), que aceitam o número de casas. Pedido: ${e.fala}\nUma solução:\n${e.solucao}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>` : `Ordens dela: ${T.cmds.map(c => SETA[c][0]).join(', ') || 'nenhuma'}.`}` + (e.estrelas?.length ? ` Antes da maçã precisa passar nas estrelas: ${e.estrelas.map(q => `coluna ${q[0] + 1} linha ${q[1] + 1}`).join('; ')}.` : '') + (e.sol ? ` Um caminho certo: ${e.sol.map(c => SETA[c][0]).join(', ')}. Máximo de ordens: ${e.max}.` : ''));
   if (e.t === 'codigo') p.push(`Uma solução possível:\n${e.solucao}\nCódigo dela:\n<<<\n${T.cod.slice(0, 1500)}\n>>>\n` + (T.r ? `Resultado: ${T.r.tipo === 'ok' ? 'mostrou ' + JSON.stringify(T.r.saida.slice(0, 300)) : T.r.detalhe}` : 'Ela ainda não rodou.'));
   return p.join('\n');
 }

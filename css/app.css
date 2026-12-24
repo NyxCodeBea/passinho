@@ -115,3 +115,7 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 .niveis .feito{background:#FFE1EC;color:#7A2450}.niveis .vez{background:var(--vio);color:#fff;box-shadow:0 4px 0 var(--deep)}
 .niveis span{font-size:12px;line-height:14px;min-height:14px;color:#A86400;letter-spacing:1px}.niveis .vez span,.niveis button:disabled span{display:none}.niveis u{text-decoration:none;color:#E3B9CB}
 .tresest{display:flex;gap:2px;margin-bottom:2px}.tresest i{opacity:.22;filter:grayscale(1)}.tresest .ok{opacity:1;filter:none}
+/* joguinho em Python */
+.coms{grid-template-columns:repeat(4,minmax(0,1fr))}.coms button{font-size:clamp(11px,3.4vw,14px);background:#6C4F9E}
+.tabcod .grade{max-width:calc(var(--w)*clamp(38px,(100dvh - 640px)/var(--h),58px))}
+.tabcod.digitando .barra{display:none}.tabcod.digitando .grade{max-width:calc(var(--w)*30px);gap:3px}.tabcod.digitando .rola{padding-top:calc(8px + var(--st))}

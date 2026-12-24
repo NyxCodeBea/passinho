@@ -3,7 +3,7 @@
 App pessoal para aprender lógica e Python do zero, um passo por dia, em uma trilha de fases.
 
 - `js/fases.js`: o conteúdo das fases. Para criar uma fase nova, acrescente em `FASES`.
-- `js/jogo.js`: o joguinho da maçã (70 níveis em 7 mundos, mais os níveis surpresa; 10 novos por dia).
+- `js/jogo.js`: o joguinho da maçã (80 níveis em 8 mundos, mais os níveis surpresa; 10 novos por dia). Cada mundo abre com a fase da trilha que ensina o assunto: regra da dona do app, o jogo nunca adianta matéria.
 - `js/app.js`: telas. `js/estado.js`: progresso e revisão (1, 3 e 7 dias).
 - `js/nuvem.js`: login e sincronização (Supabase, tabela `passinho_progress`, protegida por conta).
 - `js/professora.js`: explicações com o Gemini. A chave fica só no aparelho, nunca neste repositório.

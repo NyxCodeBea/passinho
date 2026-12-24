@@ -1,15 +1,18 @@
 // Joguinho da maçã: níveis criados por sorteio fixo (o nível 12 é sempre o mesmo) e sempre com solução.
 export const POR_DIA = 10;
+// Cada mundo abre com a fase da trilha que ensina aquele assunto.
 export const MUNDOS = [
-  { nome: 'Primeiros passos', diz: 'Chegue até a maçã' },
-  { nome: 'Conta certa', diz: 'Use poucas ordens' },
-  { nome: 'Caça ao bug', diz: 'Conserte o caminho' },
-  { nome: 'Pegue a estrela', diz: 'Estrela antes da maçã' },
-  { nome: 'Duas estrelas', diz: 'Planeje a volta' },
-  { nome: 'Bug escondido', diz: 'Conserte com estrela' },
-  { nome: 'Labirinto', diz: 'Tabuleiro cheio de pedras' },
+  { nome: 'Primeiros passos', diz: 'Chegue até a maçã', fase: 1 },
+  { nome: 'Conta certa', diz: 'Use poucas ordens', fase: 2 },
+  { nome: 'Caça ao bug', diz: 'Conserte o caminho', fase: 3 },
+  { nome: 'Pegue a estrela', diz: 'Planeje antes de andar', fase: 3 },
+  { nome: 'Setas em Python', diz: 'Escreva as ordens em código', fase: 4 },
+  { nome: 'Caixinhas', diz: 'Guarde o número de passos', fase: 5 },
+  { nome: 'Maçã falante', diz: 'Ande, guarde e use o print', fase: 6 },
+  { nome: 'Labirinto', diz: 'Tudo da semana, em Python', fase: 7 },
 ];
-export const mundoDe = n => Math.min(6, Math.floor((n - 1) / 10));
+export const TOTAL = MUNDOS.length * 10;
+export const mundoDe = n => Math.min(MUNDOS.length - 1, Math.floor((n - 1) / 10));
 const D = { E: [-1, 0], C: [0, -1], B: [0, 1], D: [1, 0] };
 const DIZ = { E: 'ir para a esquerda', C: 'subir', B: 'descer', D: 'ir para a direita' };
 const sorte = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -56,23 +59,77 @@ const REGRA = [
   i => [i < 4 ? 4 : 5, 4, 4 + (i >> 1), 5 + (i >> 2), 7 + (i >> 1), 2 + (i > 3), 0],
   i => [i < 5 ? 4 : 5, 4, 3 + (i >> 1), 5 + (i >> 2), 7 + (i >> 2), 2, 0],
   i => [i < 4 ? 4 : 5, 4, 3 + (i >> 1), 6, 8 + (i >> 2), 2, 1],
-  i => [5, i < 5 ? 4 : 5, 4 + (i >> 1), 8, 11, 3, 2],
-  i => [5, 5, 5 + (i >> 1), 8, 10, 3, 1],
-  i => [5, 5, 8 + (i >> 2), 9 + (i > 5), 13, 4, 1],
+  // em Python: poucos trechos, para não digitar demais (o último número é o máximo de curvas)
+  i => i ? [i < 5 ? 4 : 5, i < 5 ? 3 : 4, 2 + (i >> 1), 3 + (i >> 2), 5 + (i >> 1), 1, i < 8 ? 0 : 1, i < 4 ? 1 : 2] : [4, 3, 1, 2, 2, 0, 0, 0],
+  i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 8, 1, 0, 2],
+  i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 8, 1, i % 2, 3],
+  i => [5, 5, 6 + (i >> 1), 6, 11, 3, 1, 4],
 ];
 const guarda = {};
+const CMD = { D: 'direita', E: 'esquerda', C: 'cima', B: 'baixo' };
+const trechos = c => c.reduce((a, k) => { const u = a[a.length - 1]; u && u[0] === k ? u[1]++ : a.push([k, 1]); return a; }, []);
+const linha = ([k, q], nome) => `${CMD[k]}(${nome || (q === 1 ? '' : q)})`;
+const abrir = c => trechos(c).map(t => linha(t)).join('\n');
+const FRASES = [['fruta = "maçã"', 'Peguei a maçã', 'print("Peguei a", fruta)', 'print("Peguei a", "fruta")'], ['sabor = "doce"', 'Que maçã doce', 'print("Que maçã", sabor)', 'print("Que maçã" sabor)'], ['nome = "Lia"', 'Cheguei, Lia', 'print("Cheguei,", nome)', 'print("Cheguei," "nome")']];
+const usaCaixa = c => { const limpo = c.replace(/(["']).*?\1/g, '""').replace(/#.*/g, ''), nomes = [...limpo.matchAll(/^\s*([A-Za-zÀ-ÿ_]\w*)\s*=(?!=)/gm)].map(m => m[1]); return nomes.some(n => new RegExp('\\w+\\([^\\n]*(^|[^\\wÀ-ÿ])' + n + '(?![\\wÀ-ÿ])').test(limpo)); };
+const usaNoPasso = c => { const limpo = c.replace(/#.*/g, ''), nomes = [...limpo.matchAll(/^\s*([A-Za-zÀ-ÿ_]\w*)\s*=(?!=)/gm)].map(m => m[1]); return nomes.some(n => new RegExp('(direita|esquerda|cima|baixo)\\(\\s*' + n + '\\s*\\)').test(limpo)); };
+
+// Transforma o tabuleiro em desafio de código. Devolve null se este sorteio não servir.
+function emCodigo(e, sol, m, i, n) {
+  const tr = trechos(sol), pronto = abrir(sol), ultimo = e.estrelas.length ? ' Pegue a estrela antes.' : '';
+  if (m === 4) {
+    if (i === 2 && !tr.some(t => t[1] > 2)) return null;
+    if (i >= 5 && i % 2) { // código com um passo errado
+      const k = n % tr.length, ruim = tr.map((t, q) => q === k ? [t[0], t[1] + (t[1] > 1 ? -1 : 1)] : t), c = ruim.flatMap(([a, q]) => Array(q).fill(a));
+      if (andar(e, c).ok) return null;
+      return { inicio: ruim.map(t => linha(t)).join('\n'), solucao: pronto, fala: 'Este código tem um bug! Rode, veja onde eu paro e conserte.' + ultimo, dicas: ['Leia uma linha de cada vez e siga com o dedo no tabuleiro.', `O bug está na linha ${k + 1}.`] };
+    }
+    const fala = i === 0 ? 'As setas viraram Python! Escreva `direita()` e eu ando uma casa. Uma ordem por linha.'.replace('direita', CMD[sol[0]]) : i === 1 ? 'São quatro comandos: `direita()`, `esquerda()`, `cima()` e `baixo()`.' : i === 2 ? 'Atalho: um número nos parênteses anda várias casas. `direita(3)` anda três!' : i % 2 ? 'Escreva o meu caminho até a maçã.' + ultimo : 'Olhe as pedras e me diga por onde ir.' + ultimo;
+    return { inicio: '', solucao: i < 2 ? sol.map(k => CMD[k] + '()').join('\n') : pronto, fala, dicas: [i < 2 ? 'Escreva um comando por linha. Os parênteses não podem faltar.' : 'Conte as casas de cada trecho reto.', `A primeira linha pode ser \`${i < 2 ? CMD[sol[0]] + '()' : linha(tr[0])}\`.`] };
+  }
+  const iguais = tr.filter((t, a) => t[1] > 1 && tr.some((u, b) => a !== b && u[1] === t[1])), q = iguais[0]?.[1];
+  if (m === 5) {
+    if (!q) return null;
+    const nome = ['passos', 'casas', 'pulos'][n % 3], corpo = tr.map(t => linha(t, t[1] === q ? nome : '')).join('\n'), certo = `${nome} = ${q}\n${corpo}`;
+    const base = { solucao: certo, regra: c => usaNoPasso(c) || `Cheguei! Mas falta usar a caixinha: ponha o nome dela nos parênteses, como \`${linha(tr.find(t => t[1] === q), nome)}\`.` };
+    if (i < 4) return { ...base, inicio: `${nome} = ${q}\n`, fala: i ? `Use a caixinha \`${nome}\` nos parênteses.` : `A caixinha \`${nome}\` guarda ${q}. Então \`${linha(tr.find(t => t[1] === q), nome)}\` anda ${q} casas! Número não leva aspas.`, dicas: [`Onde você poria o número ${q}, escreva \`${nome}\`.`, `Uma das linhas é \`${linha(tr.find(t => t[1] === q), nome)}\`.`] };
+    if (i < 7) {
+      const x = q === 2 ? 1 : q - 1, c = tr.flatMap(([a, z]) => Array(z === q ? x : z).fill(a)); if (andar(e, c).ok) return null;
+      return { ...base, inicio: `${nome} = ${x}\n${corpo}`, fala: 'O caminho está certo, mas o número guardado está errado. Mude só a primeira linha!', dicas: ['Conte as casas do primeiro trecho reto.', `A caixinha precisa guardar ${q}.`] };
+    }
+    return { ...base, inicio: '', fala: 'Agora a caixinha é sua! Dê um nome, guarde um número e use para andar.', dicas: ['Dois trechos deste caminho têm o mesmo tamanho. Guarde esse número.', `Comece com \`${nome} = ${q}\`.`] };
+  }
+  const [caixa, quer, diz, torto] = FRASES[n % 3];
+  if (m === 6) {
+    const regra = (c, r) => !r.saida.trim() ? `Cheguei! Agora falta me fazer dizer: ${quer}.` : r.saida.trim() !== quer ? `Cheguei, mas eu precisava dizer: ${quer}.` : usaCaixa(c) || 'Falei certo! Mas use a caixinha dentro do `print`.';
+    const certo = `${caixa}\n${pronto}\n${diz}`;
+    if (i % 3 === 2) return { solucao: certo, regra, inicio: `${caixa}\n${pronto}\n${torto}`, fala: `O caminho está certo, mas o \`print\` tem um bug. Quero dizer: ${quer}.`, dicas: ['Olhe a última linha com calma.', 'Caixinha não leva aspas, e uma vírgula separa a frase da caixinha.'] };
+    return { solucao: certo, regra, inicio: `${caixa}\n`, fala: `Chegue à maçã e diga: ${quer}. Use a caixinha!${ultimo}`, dicas: ['Primeiro as linhas do caminho. Por último, o `print`.', `A última linha é \`${diz}\`.`] };
+  }
+  const comBug = i % 3 === 1, k = n % tr.length, nome = 'passos', maior = Math.max(...tr.map(t => t[1])), certo = `${nome} = ${maior}\n${tr.map(t => linha(t, t[1] === maior ? nome : '')).join('\n')}\nprint("Que delícia!")`;
+  if (maior < 2) return null;
+  const regra = (c, r) => !usaNoPasso(c) ? 'Cheguei! Agora use uma caixinha em pelo menos um dos passos.' : r.saida.trim() ? true : 'Cheguei! Falta um `print` para eu comemorar.';
+  if (comBug) {
+    const ruim = tr.map((t, z) => z === k ? [t[0], t[1] === maior ? t[1] : t[1] + 1] : t), troca = tr[k][1] === maior ? ruim.map((t, z) => z === k ? [{ D: 'E', E: 'D', C: 'B', B: 'C' }[t[0]], t[1]] : t) : ruim;
+    if (andar(e, troca.flatMap(([a, z]) => Array(z).fill(a))).ok) return null;
+    return { solucao: certo, regra, inicio: `${nome} = ${maior}\n${troca.map((t, z) => linha(t, tr[z][1] === maior ? nome : '')).join('\n')}\nprint("Que delícia!")`, fala: 'Há um bug escondido neste código. Pegue a estrela, chegue à maçã e comemore!', dicas: ['Rode uma vez e veja em que linha eu me perco.', `Confira a linha ${k + 2}.`] };
+  }
+  return { solucao: certo, regra, inicio: '', fala: 'Desafio! Pegue a estrela, chegue à maçã, use uma caixinha para andar e comemore com `print`.', dicas: ['Faça só o caminho primeiro. Depois troque um número pela caixinha.', `O caminho pode começar com \`${linha(tr[0])}\`.`] };
+}
+
 export function nivel(n) {
   if (guarda[n]) return guarda[n];
-  const m = n <= 70 ? mundoDe(n) : [6, 4, 5, 6, 3][n % 5], [w, h, np, lo, hi, cv, ne] = REGRA[m](n <= 70 ? (n - 1) % 10 : 9), conserta = m === 2 || m === 5;
-  let e, sol;
+  const m = n <= TOTAL ? mundoDe(n) : [7, 5, 6, 3][n % 4], i = n <= TOTAL ? (n - 1) % 10 : 6 + n % 4, [w, h, np, lo, hi, cv, ne, cmax = 99] = REGRA[m](i), conserta = m === 2, cod = m >= 4;
+  let e, sol, extra;
   for (let s = 0; ; s++) {
-    const r = sorte(n * 7919 + s), casas = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) casas.push([x, y]);
-    for (let i = casas.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [casas[i], casas[j]] = [casas[j], casas[i]]; }
+    const r = sorte((m >= 4 ? n * 104729 : n * 7919) + s), casas = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) casas.push([x, y]);
+    for (let a = casas.length - 1; a > 0; a--) { const j = Math.floor(r() * (a + 1)); [casas[a], casas[j]] = [casas[j], casas[a]]; }
     e = { w, h, ini: casas[0], fim: casas[1], estrelas: casas.slice(2, 2 + ne), pedras: casas.slice(2 + ne, 2 + ne + np) };
     sol = menor(e); const folga = s > 4000 ? 1 : 0;
-    if (!sol || sol.length < lo - folga || sol.length > hi || curvas(sol) < cv - folga) continue;
-    if (n > 3 && retoLivre({ ...e, estrelas: [] }) && !ne) continue;
+    if (!sol || sol.length < lo - folga || sol.length > hi || curvas(sol) < cv - folga || curvas(sol) > cmax) continue;
+    if (!cod && n > 3 && retoLivre({ ...e, estrelas: [] }) && !ne) continue;
     if (ne && sol.length <= menor({ ...e, estrelas: [] }).length && s < 4000) continue;
+    if (cod) { extra = emCodigo(e, sol, m, i, n); if (!extra) continue; }
     if (conserta) {
       const tipo = ['sobra', 'troca', 'falta'][n % 3], k = 1 + Math.floor(r() * (sol.length - 2)), c = [...sol], outra = [...'EDCB'].filter(q => q !== sol[k]);
       const q = outra[Math.floor(r() * 3)];
@@ -82,11 +139,13 @@ export function nivel(n) {
     }
     break;
   }
-  const exato = m === 1 || m === 6, est = ne === 1 ? 'a estrela' : 'as estrelas';
-  const fala = conserta ? `Há um bug nestas ordens! Toque em uma seta para tirar e ponha outra no lugar.${ne ? ' Não esqueça a estrela.' : ''}` : exato ? `Desta vez, você só tem ${sol.length} ordens. Pense antes!${ne ? ' E pegue a estrela.' : ''}` : ne ? `Pegue ${est} primeiro. Depois, a maçã!` : ['Me leve até a maçã!', 'Que fome! Qual é o caminho?', 'Desvie das pedras e chegue à maçã.'][n % 3];
-  const bug = conserta && { sobra: 'Há uma ordem sobrando. Tire a ordem ', troca: 'Uma seta aponta para o lado errado. É a ordem ', falta: 'Falta uma ordem logo depois da ordem ' }[e.bugTipo] + (e.bugTipo === 'falta' ? e.bugEm : e.bugEm + 1) + '.';
-  const dicas = conserta ? ['Siga as setas com o dedo, desde o começo, até algo dar errado.', bug] : [ne ? `Olhe onde está ${ne === 1 ? 'a estrela' : 'cada estrela'} e pense no caminho até lá.` : 'Olhe as pedras primeiro e procure por onde dá para passar.', `Comece por ${DIZ[sol[0]]}.`, `As três primeiras são: ${sol.slice(0, 3).map(c => DIZ[c]).join(', ')}.`];
-  return guarda[n] = { ...e, t: 'caminho', jogo: n, mundo: m, titulo: (n <= 70 ? MUNDOS[m].nome : 'Nível surpresa'), fala, exato, min: sol.length, sol, max: exato ? sol.length : Math.min(14, sol.length + 3), dicas,
+  const base = { ...e, t: 'caminho', jogo: n, mundo: m, titulo: n <= TOTAL ? MUNDOS[m].nome : 'Nível surpresa', min: sol.length, sol,
     acerto: ['Hummm, que delícia!', 'Você manda muito bem!', 'Cheguei! Obrigada!', 'Que caminho lindo!', 'Isso é pensar em passos!'][n % 5] };
+  if (cod) return guarda[n] = { ...base, cod: true, max: 80, exato: false, ...extra };
+  const exato = m === 1;
+  const fala = conserta ? 'Há um bug nestas ordens! Toque em uma seta para tirar e ponha outra no lugar.' : exato ? `Desta vez, você só tem ${sol.length} ordens. Pense antes!` : ne ? 'Pegue a estrela primeiro. Depois, a maçã!' : ['Me leve até a maçã!', 'Que fome! Qual é o caminho?', 'Desvie das pedras e chegue à maçã.'][n % 3];
+  const bug = conserta && { sobra: 'Há uma ordem sobrando. Tire a ordem ', troca: 'Uma seta aponta para o lado errado. É a ordem ', falta: 'Falta uma ordem logo depois da ordem ' }[e.bugTipo] + (e.bugTipo === 'falta' ? e.bugEm : e.bugEm + 1) + '.';
+  const dicas = conserta ? ['Siga as setas com o dedo, desde o começo, até algo dar errado.', bug] : [ne ? 'Olhe onde está a estrela e pense no caminho até lá.' : 'Olhe as pedras primeiro e procure por onde dá para passar.', `Comece por ${DIZ[sol[0]]}.`, `As três primeiras são: ${sol.slice(0, 3).map(c => DIZ[c]).join(', ')}.`];
+  return guarda[n] = { ...base, fala, exato, max: exato ? sol.length : Math.min(14, sol.length + 3), dicas };
 }
 export const estrelas = (e, usou) => usou <= e.min ? 3 : usou <= e.min + 1 ? 2 : 1;

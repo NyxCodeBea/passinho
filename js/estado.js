@@ -20,8 +20,9 @@ export const paraRevisar = () => Object.entries(st.rev).filter(([, r]) => r.n < 
 
 export const jogadasHoje = () => st.jogo.dia === dia() ? st.jogo.hoje : 0;
 export function venceuNivel(n, estrelas) {
-  const j = st.jogo; j.est[n] = Math.max(j.est[n] || 0, estrelas);
-  if (n > j.n) { j.n = n; j.hoje = jogadasHoje() + 1; j.dia = dia(); }
+  const j = st.jogo;
+  const novo = !j.est[n]; j.est[n] = Math.max(j.est[n] || 0, estrelas); j.n = Math.max(j.n, n);
+  if (novo) { j.hoje = jogadasHoje() + 1; j.dia = dia(); }
   salvar();
 }
 
