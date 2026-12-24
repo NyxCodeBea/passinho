@@ -50,17 +50,24 @@ export async function entrar(email, senha) {
 // Pede a senha de novo para abrir o cofre da chave neste aparelho.
 export const confirmar = senha => entrar(sess.email, senha);
 // Sair: primeiro garante que tudo subiu, depois apaga tudo deste aparelho. Ao entrar de novo, tudo volta da nuvem.
-// Exceção: chave antiga, ainda sem criptografia, não subiu. Ela fica aqui até o próximo login, que a liga à conta.
+// Chave antiga sem criptografia ainda não subiu: a tela pede a senha antes, para ligar a chave à conta.
 export async function sair() {
   clearTimeout(relogio); if (rodando) await rodando; await sincronizar(); clearTimeout(relogio);
   if (!sess) throw new Error('Entre de novo na sua conta.'); // acesso venceu: trava, mas não apaga nada
   if (aviso) throw new Error('Preciso de internet para guardar tudo antes de sair. Tente de novo daqui a pouco.');
-  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar(cofre.situacao() === 'solta' ? [DONO, 'passinho.gemini'] : []); await cofre.esvaziar();
+  if (cofre.situacao() === 'solta') throw new Error('Confirme a senha para guardar a sua chave antes de sair.');
+  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar(); await cofre.esvaziar();
   if (a) pedir('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + a } }).catch(() => {});
 }
 // A senha é a mesma do Traço, e é lá que a senha nova é criada.
 export async function esqueci(email) { await pedir('/auth/v1/recover?redirect_to=' + encodeURIComponent('https://nyxcodebea.github.io/traco/'), { method: 'POST', body: JSON.stringify({ email: email.trim() }) }); }
 
+// Pergunta à nuvem se o acesso ainda vale. Se foi cancelado, a renovação é recusada e o app trava, sem apagar nada.
+async function conferir() {
+  const a = await ficha(), r = await pedir('/auth/v1/user', { headers: { Authorization: 'Bearer ' + a } });
+  if (r.status !== 401 && r.status !== 403) return a;
+  sess.exp = 0; return ficha();
+}
 async function enviar(a, keepalive) {
   const r = await pedir(TAB + '?on_conflict=user_id', { method: 'POST', keepalive, headers: { Authorization: 'Bearer ' + a, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ data: E(), updated_at: new Date().toISOString() }) });
   if (!r.ok) throw new Error('envio ' + r.status);
@@ -71,7 +78,7 @@ export function sincronizar() {
   rodando = (async () => {
     let novo = false;
     try {
-      const a = await ficha();
+      const a = await conferir();
       const r = await pedir(TAB + '?select=data', { headers: { Authorization: 'Bearer ' + a } });
       if (!r.ok) throw new Error('busca ' + r.status);
       const la = (await r.json())[0]?.data;
