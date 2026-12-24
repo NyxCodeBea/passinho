@@ -5,7 +5,7 @@ import * as nuvem from './nuvem.js';
 import * as prof from './professora.js';
 import * as py from './python.js';
 import { mascote } from './mascote.js';
-const VERSAO = '1.3.0';
+const VERSAO = '1.3.1';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -374,7 +374,7 @@ function ajustes(novo) {
   <section class="card"><form id="fn"><h2 class="sec">Nomes</h2><label class="campo">O seu<input id="n1" maxlength="24" value="${esc(E().nome)}"></label><label class="campo">O da mascote<input id="n2" maxlength="24" value="${esc(E().mascote)}" placeholder="Você escolhe na fase 5"></label><button class="peq">Salvar nomes</button><p id="en" class="bom" role="status"></p></form></section>
   <p class="dica s">Passinho ${VERSAO}</p></main>${nav()}</div>`, {
     ir, sinc: () => { const p = nuvem.sincronizar(); $('#sit').textContent = nuvem.situacao(); return p; },
-    sair: () => abrirFolha(`<h2>Sair da conta?</h2><p>Seu progresso fica guardado na nuvem. Neste aparelho, apago tudo do Passinho, até a chave do Gemini.</p><p id="es" class="erro" role="alert"></p><button class="btn rosa" data-a="sim">Sair e limpar</button><button class="btn claro" data-a="fechar">Ficar</button>`, { sim: async (_, b) => { b.disabled = true; b.textContent = 'Guardando tudo...'; try { await nuvem.sair(); entrada(); } catch (x) { if (b.isConnected) { $('#es').textContent = x.message; b.disabled = false; b.textContent = 'Sair e limpar'; } } } }), semchave: () => { prof.tirarChave(); ajustes(); } }, novo !== false);
+    sair: () => abrirFolha(`<h2>Sair da conta?</h2><p>Seu progresso fica guardado na nuvem. Neste aparelho, apago o progresso e deixo a chave do Gemini guardada. Se o aparelho não for seu, toque antes em Tirar a chave, nos Ajustes.</p><p id="es" class="erro" role="alert"></p><button class="btn rosa" data-a="sim">Sair da conta</button><button class="btn claro" data-a="fechar">Ficar</button>`, { sim: async (_, b) => { b.disabled = true; b.textContent = 'Guardando tudo...'; try { await nuvem.sair(); entrada(); } catch (x) { if (b.isConnected) { $('#es').textContent = x.message; b.disabled = false; b.textContent = 'Sair da conta'; } } } }), semchave: () => { prof.tirarChave(); ajustes(); } }, novo !== false);
   const ligar = (id, f) => { const x = $(id); if (x) x.onsubmit = async ev => { ev.preventDefault(); const b = x.querySelector('button'), t = b.textContent; b.disabled = true; b.textContent = 'Um momento...'; await f(); if (b.isConnected) { b.disabled = false; b.textContent = t; } }; };
   ligar('#fk', async () => { $('#ek').textContent = ''; try { await prof.salvarChave($('#chave').value); ajustes(); } catch (x) { if ($('#ek')) $('#ek').textContent = x.message; } });
   ligar('#fn', async () => { const a = $('#n1').value.trim(), b = $('#n2').value.trim(), s = E(); if (a && a !== s.nome) { s.nome = a; s.tsNome = Date.now(); } if (b !== s.mascote) { s.mascote = b; s.tsMasc = Date.now(); } salvar(); $('#en').textContent = 'Nomes salvos!'; });

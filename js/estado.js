@@ -12,9 +12,10 @@ export function salvar() { gravar(); ouvintes.forEach(f => f()); }
 export function trocar(novo) { st = { ...vazio(), ...novo }; gravar(); }
 
 // Apaga tudo o que é do Passinho neste aparelho (e só dele: os outros apps ficam no mesmo endereço).
-export function limpar() {
+// ficam: nomes que não são apagados (ao sair, a chave do Gemini continua; se outra conta entrar, some tudo)
+export function limpar(ficam = []) {
   st = vazio();
-  try { Object.keys(localStorage).filter(k => k.startsWith('passinho.')).forEach(k => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter(k => k.startsWith('passinho.') && !ficam.includes(k)).forEach(k => localStorage.removeItem(k)); } catch {}
 }
 export const dia = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function maisDias(n, base = new Date()) { const d = new Date(base); d.setHours(12); d.setDate(d.getDate() + n); return dia(d); }

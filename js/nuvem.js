@@ -44,12 +44,13 @@ export async function entrar(email, senha) {
   try { localStorage.setItem(DONO, id); } catch {}
   abrirSessao(j); await sincronizar();
 }
-// Sair de verdade: primeiro garante que tudo subiu, depois apaga o progresso e a chave deste aparelho.
+// Sair: primeiro garante que tudo subiu, depois apaga o progresso deste aparelho. A chave do Gemini fica,
+// e o dono também, para a chave ser apagada se outra conta entrar aqui.
 export async function sair() {
   clearTimeout(relogio); if (rodando) await rodando; await sincronizar(); clearTimeout(relogio);
   if (!sess) throw new Error('Entre de novo na sua conta.'); // acesso venceu: trava, mas não apaga nada
   if (aviso) throw new Error('Preciso de internet para guardar tudo antes de sair. Tente de novo daqui a pouco.');
-  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar();
+  const a = sess?.a; sess = null; aviso = ''; mudou = 0; guardar(); limpar([DONO, 'passinho.gemini', 'passinho.gemini.modelos', 'passinho.gemini.uso']);
   if (a) pedir('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + a } }).catch(() => {});
 }
 // A senha é a mesma do Traço, e é lá que a senha nova é criada.

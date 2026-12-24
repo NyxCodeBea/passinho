@@ -6,7 +6,7 @@ App pessoal para aprender lógica e Python do zero, um passo por dia, em uma tri
 - `js/jogo.js`: o joguinho da maçã (80 níveis em 8 mundos, mais os níveis surpresa; 10 novos por dia). Cada mundo abre com a fase da trilha que ensina o assunto: regra da dona do app, o jogo nunca adianta matéria.
 - `js/app.js`: telas. `js/estado.js`: progresso e revisão (1, 3 e 7 dias).
 - `js/nuvem.js`: login e sincronização (Supabase, tabela `passinho_progress`, protegida por conta).
-- Sem login o app não mostra nada. Sair da conta sincroniza e depois apaga os dados do aparelho.
+- Sem login o app não mostra nada. Sair da conta sincroniza e depois apaga o progresso do aparelho. A chave do Gemini fica, e só some em Tirar a chave ou se outra conta entrar.
 - `js/professora.js`: explicações com o Gemini. A chave fica só no aparelho, nunca neste repositório.
 - `js/python.js` e `js/python-worker.js`: rodam o Python no navegador com o [Pyodide](https://pyodide.org) (MPL-2.0), guardado em `vendor/`.
 - `sw.js`: funcionamento sem internet. Só mexe em caches que começam com `passinho-`.
