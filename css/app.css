@@ -37,8 +37,8 @@ code{font-family:var(--mono);color:var(--deep);font-size:.93em;white-space:pre-w
 .nav [aria-current]{background:#EFEAFF;color:var(--deep)}
 .nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 /* hoje */
-.topo{position:relative;height:158px;color:#fff;z-index:1}.topo h1{font-size:clamp(26px,8.6vw,34px);line-height:1.18;padding-top:6px;max-width:58%;overflow:hidden;text-overflow:ellipsis}
-.topo p{font-weight:700}.topo .bolha{position:absolute;left:0;top:88px;color:var(--ink);max-width:54%;border-radius:20px 20px 5px 20px}
+.topo{position:relative;min-height:172px;padding-bottom:6px;color:#fff;z-index:1}.topo h1{font-size:clamp(26px,8.6vw,34px);line-height:1.18;padding-top:6px;max-width:58%;overflow:hidden;text-overflow:ellipsis}
+.topo p{font-weight:700}.topo .bolha{width:fit-content;margin-top:16px;color:var(--ink);max-width:54%;border-radius:20px 20px 5px 20px}
 .topo .masc{position:absolute;right:-4px;top:-10px;width:min(182px,47vw)}
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .mini{padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mini b{font:700 22px/27px var(--fd)}.mini span{font-size:13px;line-height:17px;color:var(--mut);font-weight:700}
@@ -113,7 +113,7 @@ form,.pilha{display:flex;flex-direction:column;gap:12px}.erro{color:#A8244F;font
 .niveis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .niveis button{min-height:58px;border-radius:18px;background:#F1ECFA;color:var(--mut);font:700 20px/1.1 var(--fd);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .niveis .feito{background:#FFE1EC;color:#7A2450}.niveis .vez{background:var(--vio);color:#fff;box-shadow:0 4px 0 var(--deep)}
-.niveis span{font-size:12px;line-height:14px;min-height:14px;color:#A86400;letter-spacing:1px}.niveis .vez span,.niveis button:disabled span{display:none}.niveis u{text-decoration:none;color:#E3B9CB}
+.niveis span{font-size:12px;line-height:14px;min-height:14px;color:#A86400;letter-spacing:1px}.niveis .vez span{display:none}.niveis .preso{color:#8478A0}.niveis .preso span{color:#A99FC2}.niveis u{text-decoration:none;color:#E3B9CB}
 .tresest{display:flex;gap:2px;margin-bottom:2px}.tresest i{opacity:.22;filter:grayscale(1)}.tresest .ok{opacity:1;filter:none}
 /* joguinho em Python */
 .coms{grid-template-columns:repeat(4,minmax(0,1fr))}.coms button{font-size:clamp(11px,3.4vw,14px);background:#6C4F9E}

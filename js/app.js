@@ -10,7 +10,7 @@ import * as py from './python.js';
 import { mascote } from './mascote.js';
 // Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
 if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
-const VERSAO = '1.5.1';
+const VERSAO = '1.6.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -123,7 +123,7 @@ function trilha() {
 }
 function espiar(k) {
   const f = FASES[k], feita = E().feitas[k], n = proximaFase();
-  const txt = feita ? 'Você aprendeu: ' + f.aprendeu + '.' : !f ? 'Esta fase ainda está sendo criada. Ela aparece aqui quando ficar pronta.' : k === n ? 'Você vai aprender: ' + f.aprendeu + '.' : `Ela abre quando você terminar a fase ${k - 1}.`;
+  const txt = feita ? 'Você aprendeu: ' + f.aprendeu + '.' : !f ? 'Você chegou antes de mim! Esta fase ainda não existe. Enquanto isso, o Treino de hoje continua com problemas novos.' : k === n ? 'Você vai aprender: ' + f.aprendeu + '.' : `Ela abre quando você terminar a fase ${k - 1}.`;
   abrirFolha(`<h2>${NOMES[k]}</h2><p>${rico(txt)}</p>${feita || (f && k === n) ? `<button class="btn" data-a="vai">${feita ? 'Jogar de novo' : E().passo?.fase === k ? 'Continuar' : 'Começar'}</button>` : ''}<button class="btn claro" data-a="fechar">Fechar</button>`, { vai: () => { fechar(); iniciar(k); } });
 }
 
@@ -213,7 +213,10 @@ function tabuleiro(m, toca) {
 }
 const fitaFixa = (c, ate) => `<div class="fita fixa" role="img" aria-label="Ordens: ${c.map(q => SETA[q][0]).join(', ')}">${c.map((q, i) => `<i class="${ate && i < ate ? 'vale' : ''}">${seta(q)}</i>`).join('')}</div>`;
 const TECLAS = [['"', 'Aspas'], ['(', 'Abre parêntese'], [')', 'Fecha parêntese'], ['=', 'Igual'], [',', 'Vírgula'], [':', 'Dois pontos']];
-const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}<div class="teclas">${TECLAS.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+// A partir da semana das contas, aparecem também os sinais e as chaves.
+const SINAIS = [['+', 'Mais'], ['-', 'Menos'], ['*', 'Vezes'], ['/', 'Dividir'], ['{', 'Abre chave'], ['}', 'Fecha chave']];
+const fileira = l => `<div class="teclas">${l.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}${jogo ? fileira(e.mundo >= 8 ? [...SINAIS.slice(0, 2), ...TECLAS.slice(1, 4), TECLAS[0]] : TECLAS) : (E().feitas[7] ? fileira(SINAIS) : '') + fileira(TECLAS)}</div>`;
 function ligarEditor(mudou) {
   const t = $('#cod'); if (!t) return;
   const ajusta = () => { const n = Math.max(+t.dataset.min, t.value.split('\n').length); t.rows = n; t.previousElementSibling.textContent = [...Array(n).keys()].map(i => i + 1).join('\n'); };
@@ -352,16 +355,18 @@ const TESTE = {
 
 // ---------- joguinho da maçã ----------
 const feito = n => !!E().jogo.est[n];
-const livre = m => !!E().feitas[MUNDOS[m].fase];
+// Um mundo só abre quando a trilha já ensinou o assunto e o mundo anterior terminou.
+const livre = m => !!E().feitas[MUNDOS[m].fase] && (!m || !vezDe(m - 1));
 const vezDe = m => { for (let q = 1; q <= 10; q++) if (!feito(m * 10 + q)) return m * 10 + q; return 0; }; // próximo nível do mundo
 function surpresa() { if (MUNDOS.some((_, m) => vezDe(m))) return 0; let n = TOTAL + 1; while (feito(n)) n++; return n; }
 const podeJogar = n => feito(n) || (jogadasHoje() < POR_DIA && (n > TOTAL ? n === surpresa() : livre(mundoDe(n)) && vezDe(mundoDe(n)) === n));
+const TRINCO = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6" width="9" height="6.5" rx="1.8" fill="currentColor" stroke="none"/><path d="M4.500 6V4.500A2.500 2.500 0 0 1 9.500 4.500V6"/></svg>';
 function menuJogo() {
   const j = E().jogo, hj = jogadasHoje(), cheio = hj >= POR_DIA;
   const abertos = MUNDOS.map((_, m) => m).filter(livre), falta = abertos.filter(vezDe), n = falta.length ? vezDe(falta[0]) : surpresa();
   const fala = !abertos.length ? 'Termine a fase 1 da trilha e venha brincar comigo!' : cheio ? 'Dez níveis hoje! Amanhã tem mais dez.' : !n ? 'Você fez todos os níveis abertos! Avance na trilha para abrir mais.' : hj ? 'Mais uma maçã?' : 'Estou com fome! Vamos?';
-  const mundo = m => { const w = MUNDOS[m], ok = livre(m), vez = vezDe(m);
-    return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${w.nome}</h2><p class="mut s">${ok ? w.diz : 'Abre com a fase ' + w.fase + ' da trilha'}</p></div>${ok ? (vez ? '' : I.ok) : I.cadeado}</div>${ok ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = m * 10 + q + 1, est = j.est[k] || 0; return `<button data-a="nivel:${k}" class="${est ? 'feito' : k === vez ? 'vez' : ''}" ${podeJogar(k) ? '' : 'disabled'} aria-label="Nível ${k}${est ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${est ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ''}</span></button>`; }).join('')}</div>` : ''}</section>`; };
+  const mundo = m => { const w = MUNDOS[m], ok = livre(m), vez = vezDe(m), ve = ok || [...Array(10)].some((_, q) => j.est[m * 10 + q + 1]);
+    return `<section class="card pilha"><div class="lin"><div style="min-width:0"><h2 class="sec">${w.nome}</h2><p class="mut s">${ok ? w.diz : E().feitas[w.fase] ? 'Abre quando você terminar ' + MUNDOS[m - 1].nome : 'Abre com a fase ' + w.fase + ' da trilha'}</p></div>${ok ? (vez ? '' : I.ok) : I.cadeado}</div>${ve ? `<div class="niveis">${[...Array(10)].map((_, q) => { const k = m * 10 + q + 1, est = j.est[k] || 0; return `<button data-a="nivel:${k}" class="${est ? 'feito' : ok && k === vez ? 'vez' : 'preso'}" ${podeJogar(k) ? '' : 'disabled'} aria-label="Nível ${k}${est ? ', ' + est + ' de 3 estrelas' : ''}">${k}<span aria-hidden="true">${est ? '★'.repeat(est) + '<u>' + '★'.repeat(3 - est) + '</u>' : ok && k === vez ? '' : TRINCO}</span></button>`; }).join('')}</div>` : ''}</section>`; };
   pintar(`<div class="tela f2"><main class="rola"><div class="lin"><h1 tabindex="-1" style="font-size:28px">Joguinho</h1><div class="fogo" role="img" aria-label="${hj} de ${POR_DIA} níveis novos hoje">${I.maca.replace('class="fr"', 'width="26" height="26"')}${hj} de ${POR_DIA}</div></div>
   <div class="fala">${mascote(cheio ? 'festa' : 'oi', 'vivo')}<div class="bolha">${fala}</div></div>
   ${cheio ? '' : n ? `<button class="btn" data-a="nivel:${n}">Jogar o nível ${n}</button>` : '<button class="btn" data-a="ir:trilha">Ir para a trilha</button>'}

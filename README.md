@@ -3,7 +3,7 @@
 App pessoal para aprender lógica e Python do zero, um passo por dia, em uma trilha de fases.
 
 - `js/fases.js`: o conteúdo das fases. Para criar uma fase nova, acrescente em `FASES`.
-- `js/jogo.js`: o joguinho da maçã (80 níveis em 8 mundos, mais os níveis surpresa; 10 novos por dia). Cada mundo abre com a fase da trilha que ensina o assunto: regra da dona do app, o jogo nunca adianta matéria.
+- `js/jogo.js`: o joguinho da maçã (100 níveis em 10 mundos, mais os níveis surpresa; 10 novos por dia). Cada mundo abre com a fase da trilha que ensina o assunto e só depois de terminar o mundo anterior: regra da dona do app, o jogo nunca adianta matéria.
 - `js/app.js`: telas. `js/estado.js`: progresso.
 - `js/nuvem.js`: login e sincronização (Supabase, tabela `passinho_progress`, protegida por conta).
 - Sem login o app não mostra nada. Sair da conta sincroniza e depois apaga os dados do aparelho. Ao entrar de novo, tudo volta.

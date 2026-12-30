@@ -10,6 +10,8 @@ export const MUNDOS = [
   { nome: 'Caixinhas', diz: 'Guarde o número de passos', fase: 5 },
   { nome: 'Maçã falante', diz: 'Ande, guarde e use o print', fase: 6 },
   { nome: 'Labirinto', diz: 'Tudo da semana, em Python', fase: 7 },
+  { nome: 'Conta nos passos', diz: 'Faça a conta dentro da ordem', fase: 8 },
+  { nome: 'Caixinha que cresce', diz: 'Mude a caixinha no caminho', fase: 10 },
 ];
 export const TOTAL = MUNDOS.length * 10;
 export const mundoDe = n => Math.min(MUNDOS.length - 1, Math.floor((n - 1) / 10));
@@ -64,6 +66,8 @@ const REGRA = [
   i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 8, 1, 0, 2],
   i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 8, 1, i % 2, 3],
   i => [5, 5, 6 + (i >> 1), 6, 11, 3, 1, 4],
+  i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 8, 1, i < 7 ? 0 : 1, 3],
+  i => [5, i < 4 ? 4 : 5, 3 + (i >> 1), 4, 9, 1, i < 7 ? 0 : 1, 3],
 ];
 const guarda = {};
 const CMD = { D: 'direita', E: 'esquerda', C: 'cima', B: 'baixo' };
@@ -86,6 +90,21 @@ function emCodigo(e, sol, m, i, n) {
     }
     const fala = i === 0 ? 'As setas viraram Python! Escreva `direita()` e eu ando uma casa. Uma ordem por linha.'.replace('direita', CMD[sol[0]]) : i === 1 ? 'São quatro comandos: `direita()`, `esquerda()`, `cima()` e `baixo()`.' : i === 2 ? 'Atalho: um número nos parênteses anda várias casas. `direita(3)` anda três!' : i % 2 ? 'Escreva o meu caminho até a maçã.' + ultimo : 'Olhe as pedras e me diga por onde ir.' + ultimo;
     return { inicio: '', solucao: i < 2 ? sol.map(k => CMD[k] + '()').join('\n') : pronto, fala, dicas: [i < 2 ? 'Escreva um comando por linha. Os parênteses não podem faltar.' : 'Conte as casas de cada trecho reto.', `A primeira linha pode ser \`${i < 2 ? CMD[sol[0]] + '()' : linha(tr[0])}\`.`] };
+  }
+  if (m === 8) { // conta dentro dos parênteses
+    const k = tr.findIndex(t => t[1] > 2), z = tr[k]?.[1]; if (k < 0) return null;
+    const escreve = x => tr.map((t, q) => q === k ? `${CMD[t[0]]}(${x})` : linha(t)).join('\n'), certo = escreve(`${z - 1} + 1`);
+    const b = { solucao: certo, regra: c => /(direita|esquerda|cima|baixo)\([^()\n]*\w\s*[+\-*]\s*\w/.test(c.replace(/#.*/g, '')) || `Cheguei! Agora faça uma conta dentro dos parênteses, como \`${CMD[tr[k][0]]}(${z - 1} + 1)\`.` };
+    if (i >= 4 && i < 7) { const x = i % 2 ? `${z - 1} + 2` : `${z} - 1`, v = i % 2 ? z + 1 : z - 1; if (andar(e, tr.flatMap(([a, q], y) => Array(y === k ? v : q).fill(a))).ok) return null; return { ...b, inicio: escreve(x), fala: 'Há uma conta errada neste código. Rode, veja onde eu paro e conserte a conta!', dicas: ['Que linha tem a conta? Quantas casas ela anda hoje?', `A conta da linha ${k + 1} precisa dar ${z}.`] }; }
+    return { ...b, inicio: '', fala: (i ? 'Escreva o caminho e use uma conta em um dos passos.' : `Cabe uma conta nos parênteses! \`${CMD[tr[k][0]]}(${z - 1} + 1)\` anda ${z} casas.`) + ultimo, dicas: ['Escolha o trecho mais comprido e troque o número por uma conta.', `Um dos passos pode ser \`${CMD[tr[k][0]]}(${z - 1} + 1)\`.`] };
+  }
+  if (m === 9) { // a caixinha muda no meio do caminho
+    let a = -1, b = -1; for (let x = 0; x < tr.length && a < 0; x++) for (let y = x + 1; y < tr.length; y++) if (tr[x][1] !== tr[y][1]) { a = x; b = y; break; }
+    if (a < 0) return null; const nome = ['passos', 'casas', 'pulos'][n % 3], q1 = tr[a][1], q2 = tr[b][1], muda = `${nome} = ${nome} ${q2 > q1 ? '+' : '-'} ${Math.abs(q2 - q1)}`;
+    const monta = meio => [`${nome} = ${q1}`, ...tr.flatMap((t, x) => x === a ? [linha(t, nome)] : x === b ? [meio, linha(t, nome)] : [linha(t)])].join('\n'), certo = monta(muda);
+    const g = { solucao: certo, regra: c => !usaNoPasso(c) ? 'Cheguei! Agora use a caixinha nos parênteses.' : /^\s*([A-Za-zÀ-ÿ_]\w*)\s*([+\-*]=|=[^\n]*(^|[^\w])\1(?!\w))/m.test(c.replace(/#.*/g, '')) || `Cheguei! Agora mude a caixinha no caminho, como \`${muda}\`.` };
+    if (i >= 4 && i < 7) { const v = Math.abs(q2 - q1), ruim = q2 > q1 ? q1 - v : q1 + v; if (ruim < 0 || andar(e, tr.flatMap(([d, q], x) => Array(x === b ? ruim : q).fill(d))).ok) return null; return { ...g, inicio: monta(muda.replace(q2 > q1 ? ' + ' : ' - ', q2 > q1 ? ' - ' : ' + ')), fala: 'A caixinha muda no meio do caminho, mas para o lado errado. Conserte!', dicas: ['Quanto a caixinha guarda depois da linha que muda?', `No segundo uso, ela precisa valer ${q2}.`] }; }
+    return { ...g, inicio: i < 4 ? `${nome} = ${q1}\n` : '', fala: (i ? 'Use a mesma caixinha em dois trechos, mudando o valor no meio.' : `A caixinha pode mudar no caminho: \`${muda}\`. Use antes do segundo trecho!`) + ultimo, dicas: ['Ande com a caixinha, mude o valor e ande de novo com ela.', `A linha do meio é \`${muda}\`.`] };
   }
   const iguais = tr.filter((t, a) => t[1] > 1 && tr.some((u, b) => a !== b && u[1] === t[1])), q = iguais[0]?.[1];
   if (m === 5) {
