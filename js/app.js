@@ -11,7 +11,7 @@ import * as py from './python.js';
 import { mascote } from './mascote.js';
 // Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
 if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
-const VERSAO = '1.8.0';
+const VERSAO = '1.9.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -213,7 +213,7 @@ const CORPO = {
   acompanhar: () => { const f = T.vals.length, at = T.ok ? -1 : e.passos[T.k].linha;
     return `<div class="${e.cod ? 'cod' : 'card'} segue">${e.linhas.map((l, i) => `<div class="${i === at ? 'aqui' : ''}">${esc(l)}</div>`).join('')}</div><div class="card"><table class="valores"><tbody>${e.passos.slice(0, T.ok ? undefined : T.k + 1).map((p, i) => `<tr><td>Linha ${p.linha + 1}</td><td>${esc(p.pergunta)}</td><td><b>${i < f ? esc(T.vals[i]) : '?'}</b></td></tr>`).join('')}</tbody></table></div>${T.ok ? '' : `<div class="pecas">${e.passos[T.k].ops.map((o, i) => `<button data-a="marcar:${i}" aria-pressed="${T.sel === i}">${esc(o)}</button>`).join('')}</div>`}`; },
   explicar: () => (e.codigo ? `<pre class="cod">${esc(e.codigo)}</pre>` : '') + (T.ok ? `<div class="card"><span class="mut s">Você disse</span><p style="white-space:pre-wrap">${esc(T.txt)}</p></div><div class="card"><span class="mut s">Um jeito de dizer</span><p>${rico(e.modelo)}</p></div><h2 class="sec">O que você contou?</h2><div class="lista">${e.pontos.map((p, i) => `<button class="op" data-a="ponto:${i}" aria-pressed="${T.pts.has(i)}"><em>${T.pts.has(i) ? svg('<path d="M4 12.5L9.500 18L20 6.500"/>', 'stroke-width="3"') : ''}</em><span>${rico(p)}</span></button>`).join('')}</div>${prof.temChave() ? '<div id="ia"></div><button class="btn claro" data-a="confere">Perguntar à professora</button>' : ''}`
-    : `<label class="campo card">Sua explicação<textarea id="txt" class="livre" rows="4" maxlength="600">${esc(T.txt)}</textarea></label>`),
+    : `<label class="campo card">Sua explicação<textarea id="txt" class="livre" rows="4" maxlength="600" autocomplete="off">${esc(T.txt)}</textarea></label>`),
   erro: () => (e.tab ? tabuleiro(e.tab) : '') + `<div class="lista">${e.itens.map((t, i) => `<button class="op ${T.ok && i === e.certo ? 'certa' : T.errou === i ? 'errada' : ''}" data-a="marcar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(t)}</span></button>`).join('')}</div>`,
   ordem: () => (e.tab ? tabuleiro(e.tab) : '') + `<div class="lista">${T.ordem.map((v, i) => `<button class="op ${e.mono ? 'mono' : ''} ${T.ok ? 'certa' : ''}" data-a="trocar:${i}" aria-pressed="${T.sel === i}" ${semResposta()}><em>${i + 1}</em><span>${esc(e.itens[v])}</span></button>`).join('')}</div>${T.ok ? '' : '<p class="dica">Toque em dois para trocar de lugar</p>'}`,
   caminho: () => {
@@ -225,7 +225,7 @@ const CORPO = {
     return `${grade}<div class="fita" aria-label="Suas ordens">${T.cmds.map((c, i) => `${i === cur ? '<i class="cur"></i>' : ''}<button class="${T.agora === i ? 'agora' : T.bug === i ? 'bug' : ''}" data-a="tirar:${i}" aria-label="Tirar ${SETA[c][0]}" ${T.anda || T.ok ? 'disabled' : ''}>${seta(c)}</button>`).join('') || '<span class="dica">Suas ordens aparecem aqui</span>'}</div>${e.exato && !T.ok ? `<p class="dica">${T.cmds.length} de ${e.max} ordens</p>` : ''}${T.ok ? '' : `<div class="setas">${['E', 'C', 'B', 'D'].map(c => `<button data-a="por:${c}" aria-label="${SETA[c][0]}" ${T.anda ? 'disabled' : ''}>${seta(c)}</button>`).join('')}</div>`}`;
   },
   completar: () => { let v = -1; return `<div class="cod">${e.partes.map(p => p === null ? (v++, `<button class="vaga ${T.vagas[v] === null ? '' : 'cheia'}" data-a="vaga:${v}" aria-label="${T.vagas[v] === null ? 'Espaço vazio' : 'Tirar ' + esc(e.pecas[T.vagas[v]])}" ${semResposta()}>${T.vagas[v] === null ? '' : esc(e.pecas[T.vagas[v]])}</button>`) : esc(p)).join('')}</div>${T.ok ? '' : `<div class="pecas">${T.banco.map(i => `<button data-a="peca:${i}" ${T.vagas.includes(i) ? 'disabled' : ''}>${esc(e.pecas[i])}</button>`).join('')}</div>`}`; },
-  codigo: () => `<div class="card some">${rico(e.enunciado)}</div>` + (T.planejando ? `<label class="campo card">Meu plano<textarea id="txt" class="livre" rows="4" maxlength="400" placeholder="Primeiro eu...">${esc(T.plano)}</textarea></label>` : (T.plano ? `<div class="card some"><span class="mut s">Seu plano</span><p style="white-space:pre-wrap">${esc(T.plano)}</p></div>` : '') + editor(T.cod, e.linhas || 3)),
+  codigo: () => `<div class="card enun">${rico(e.enunciado)}</div>` + (T.planejando ? `<label class="campo card">Meu plano<textarea id="txt" class="livre" rows="4" maxlength="400" autocomplete="off" placeholder="Primeiro eu...">${esc(T.plano)}</textarea></label>` : (T.plano ? `<div class="card some"><span class="mut s">Seu plano</span><p style="white-space:pre-wrap">${esc(T.plano)}</p></div>` : '') + editor(T.cod, e.linhas || 3)),
 };
 // Tabuleiro parado, para pensar sem mexer. Com toque, serve para apontar uma casa.
 function tabuleiro(m, toca) {
@@ -239,12 +239,19 @@ const TECLAS = [['"', 'Aspas'], ['(', 'Abre parêntese'], [')', 'Fecha parêntes
 // A partir da semana das contas, aparecem também os sinais e as chaves.
 const SINAIS = [['+', 'Mais'], ['-', 'Menos'], ['*', 'Vezes'], ['/', 'Dividir'], ['{', 'Abre chave'], ['}', 'Fecha chave']];
 const fileira = l => `<div class="teclas">${l.map(([s, n]) => `<button data-a="tecla:${n}" aria-label="${n}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
-const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}${jogo ? fileira(e.mundo >= 8 ? [...SINAIS.slice(0, 2), ...TECLAS.slice(1, 4), TECLAS[0]] : TECLAS) : (E().feitas[7] ? fileira(SINAIS) : '') + fileira(TECLAS)}</div>`;
+const editor = (c, min, jogo) => `<div class="edit"><label for="cod">Seu código</label><div class="area"><div class="nums" aria-hidden="true"></div><textarea id="cod" data-min="${min}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Seu código em Python">${esc(c)}</textarea></div>${jogo ? `<div class="teclas coms">${['esquerda', 'cima', 'baixo', 'direita'].map(k => `<button data-a="comando:${k}">${k}</button>`).join('')}</div>` : ''}<div class="filas">${jogo ? fileira(e.mundo >= 8 ? [...SINAIS.slice(0, 2), ...TECLAS.slice(1, 4), TECLAS[0]] : TECLAS) : (E().feitas[7] ? fileira(SINAIS) : '') + fileira(TECLAS)}</div></div>`;
+// Enquanto ela digita, a tela fica só com o enunciado, o campo, as teclas e os botões, tudo acima do teclado.
+function digitar(t) {
+  const tela = t.closest('.tela'), ver = () => { const a = t.closest('.area'); if (!a) return; const h = parseFloat(getComputedStyle(t).lineHeight), y = 4 + h * (t.value.slice(0, t.selectionEnd).split('\n').length - 1); if (y + h > a.scrollTop + a.clientHeight) a.scrollTop = y + h + 4 - a.clientHeight; else if (y < a.scrollTop) a.scrollTop = y - 4; };
+  t.onfocus = () => { tela.classList.add('digitando'); app.querySelector('.rola').scrollTop = 0; ver(); };
+  t.onblur = () => setTimeout(() => { if (document.activeElement !== t) { tela.classList.remove('digitando'); const a = t.closest('.area'); if (a) a.scrollTop = 0; } }, 120);
+  t.onkeyup = t.onclick = t.mostrar = ver;
+}
 function ligarEditor(mudou) {
   const t = $('#cod'); if (!t) return;
   const ajusta = () => { const n = Math.max(+t.dataset.min, t.value.split('\n').length); t.rows = n; t.previousElementSibling.textContent = [...Array(n).keys()].map(i => i + 1).join('\n'); };
-  t.oninput = () => { const v = py.arrumar(t.value); if (v !== t.value) { const p = t.selectionStart; t.value = v; t.setSelectionRange(p, p); } ajusta(); mudou(t.value); };
-  t.onfocus = () => t.closest('.tela').classList.add('digitando'); t.onblur = () => setTimeout(() => { if (document.activeElement !== t) t.closest('.tela')?.classList.remove('digitando'); }, 120);
+  t.oninput = () => { const v = py.arrumar(t.value); if (v !== t.value) { const p = t.selectionStart; t.value = v; t.setSelectionRange(p, p); } ajusta(); t.mostrar(); mudou(t.value); };
+  digitar(t);
   app.querySelectorAll('.teclas button').forEach(b => { b.onpointerdown = ev => ev.preventDefault(); });
   ajusta();
 }
@@ -262,7 +269,7 @@ function desenhar(novo) {
   app.dataset.etapa = S.fila[S.pos];
   const r = app.querySelector('.rola'); r.scrollTop = y;
   if (rodar) ligarEditor(v => { T.cod = v; });
-  const tx = $('#txt'); if (tx) tx.oninput = () => { T[e.t === 'explicar' ? 'txt' : 'plano'] = tx.value; };
+  const tx = $('#txt'); if (tx) { digitar(tx); tx.oninput = () => { T[e.t === 'explicar' ? 'txt' : 'plano'] = tx.value; }; }
   if (foco) app.querySelector(`[data-a="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
 // Botões de baixo: mudam com o momento da etapa.
@@ -564,8 +571,13 @@ nuvem.aoSincronizar(novo => {
 const vv = window.visualViewport;
 function medir() {
   const k = vv && innerHeight - vv.height > 120, falta = screen.height - innerHeight, curto = navigator.standalone && innerHeight > innerWidth && falta > 20 && falta < 100;
+  document.documentElement.classList.toggle('baixa', !!k && vv.height < 420);
   document.documentElement.style.setProperty('--alt', k ? vv.height + 'px' : curto ? screen.height + 'px' : '100dvh'); if (k || curto) scrollTo(0, 0);
+  document.activeElement?.mostrar?.();
 }
+// Aplicativo não dá zoom, nem com dois dedos nem com toques seguidos.
+for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, ev => ev.preventDefault(), { passive: false });
+document.addEventListener('touchmove', ev => { if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault(); }, { passive: false });
 medir(); addEventListener('resize', medir); vv?.addEventListener('resize', medir);
 addEventListener('pagehide', () => nuvem.conta() && guardarPasso());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S && !prog && !folha.innerHTML && aba === 'hoje' && nuvem.conta() && E().nome && app.querySelector('.nav')) hoje(); });

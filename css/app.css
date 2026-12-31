@@ -7,9 +7,9 @@
 /* 4 tamanhos de letra: número ou título principal, título, texto e detalhe. Espaços: 4, 8, 16, 24 ou 32. */
 :root{--t1:clamp(24px,7.5vw,28px);--t2:20px;--t3:16px;--t4:13px;--borda:16px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%}*{touch-action:pan-x pan-y}
 body{margin:0;background:#FFF7FB;color:var(--ink);font:600 var(--t3)/1.4 Nunito,system-ui,sans-serif;overflow:hidden}
-button,input,textarea{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button,input,textarea{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}
 button:active:not(:disabled){transform:translateY(1px)}
 :focus-visible{outline:3px solid var(--rosa);outline-offset:2px}h1:focus{outline:0}
 h1,h2,h3,p{margin:0}b{font-weight:700}h1,h2,h3{font-family:var(--fd);font-weight:700;white-space:nowrap}
@@ -114,7 +114,6 @@ form,.pilha{display:flex;flex-direction:column;gap:16px}.erro{color:#A8244F;font
 /* joguinho em Python */
 .coms{grid-template-columns:repeat(4,minmax(0,1fr))}.coms button{font-size:clamp(11px,3.4vw,14px);background:#6C4F9E}
 .tabcod .grade{max-width:calc(var(--w)*clamp(38px,(100dvh - 640px)/var(--h),58px))}
-.tabcod.digitando .barra{display:none}.tabcod.digitando .grade{max-width:calc(var(--w)*30px);gap:4px}.tabcod.digitando .rola{padding-top:calc(8px + var(--st))}
 
 .guia{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}.guia li{display:flex;gap:16px}.guia i{flex:none;width:34px;height:34px;border-radius:50%;background:#FFD3E3;color:#7A2450;font:700 var(--t2)/34px var(--fd);text-align:center}.guia b,.guia span{display:block}.guia span{color:var(--mut)}
 .elo{display:flex;align-items:center;justify-content:center;text-decoration:none}
@@ -200,3 +199,23 @@ h2.sec{font-size:var(--t2);line-height:24px}
 .mes{text-align:center;min-width:0}.mes .det{display:block}.vira{flex:none;width:48px;height:48px;border-radius:24px;background:#EFEAFF;color:var(--deep);display:flex;align-items:center;justify-content:center}.vira:disabled{opacity:.35;cursor:default}
 .mesada{display:flex;flex-direction:column;gap:8px}.calendario>*{height:44px;display:flex;align-items:center;justify-content:center}.calendario [aria-pressed=true] i{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--vio)}
 @media(max-width:350px){.pilha:has(.calendario){padding:16px 8px}.vira{width:44px;height:44px}.pilha:has(.calendario) .lin{gap:4px}.semana i,.calendario i{width:32px;height:32px}}
+.filas{display:contents}
+/* digitando: enunciado, campo, teclas e botões, sempre acima do teclado */
+.digitando .barra,.digitando .tit,.digitando .fala .masc{display:none}
+.digitando .rola{padding-top:calc(8px + var(--st));padding-bottom:8px;gap:8px}
+.digitando .enun,.digitando .fala .bolha{flex:none;padding:8px 16px;max-height:calc(var(--alt)*.3);overflow-y:auto}
+.f2.digitando:not(.tab) .fala{min-height:0;flex:none}.digitando .fala .bolha{border-radius:24px}
+.digitando .cod{flex:0 1 auto;min-height:64px;overflow:auto}
+.digitando .campo.card{flex:0 1 auto;min-height:112px;padding:8px 16px 16px;gap:4px}.digitando .livre{flex:1 1 auto;min-height:48px;padding:8px 16px}
+.digitando .edit{flex:0 1 auto;min-height:0;padding:8px;border-radius:24px}
+.digitando .edit label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.digitando .edit .area{flex:0 1 auto;min-height:36px;overflow-y:auto;padding:0 8px}.digitando .edit .nums{height:max-content}.digitando .edit textarea{flex-shrink:0;width:0;overflow-y:hidden}
+.digitando .teclas{flex:none;gap:4px}.digitando .teclas button{height:40px;border-radius:12px}
+.digitando .pe{padding-top:4px;padding-bottom:16px}.digitando .pe .btn{min-height:48px}
+.tabcod.digitando .grade{flex:none;gap:4px;max-width:calc(var(--w)*clamp(18px,(var(--alt) - var(--st) - 288px)/var(--h),30px))}
+/* celular baixo: as teclas ficam em uma fila só, que corre de lado */
+.baixa .digitando .filas{display:flex;flex:none;gap:4px;overflow-x:auto;scrollbar-width:none}.baixa .digitando .filas .teclas{display:flex}.baixa .digitando .filas button{flex:none;width:44px}
+.digitando .campo.card~.fala{display:none}.baixa .digitando .cod{min-height:44px}.baixa .digitando .campo.card{min-height:88px;padding-bottom:8px}.baixa .digitando .livre{min-height:36px}
+@media(max-width:350px){.baixa .tabcod.digitando .grade{gap:2px;max-width:calc(var(--w)*13px)}.baixa .tabcod.digitando .pe .btn{min-height:44px}}
+.digitando .fala .bolha{flex:1 1 0;min-width:0}
+@media(max-width:350px){.baixa .digitando .rola{padding-top:calc(4px + var(--st));padding-bottom:4px;gap:4px}.baixa .digitando .pe{padding-bottom:8px}}
