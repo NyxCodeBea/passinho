@@ -21,7 +21,7 @@ export function limpar(ficam = []) {
 export const dia = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function maisDias(n, base = new Date()) { const d = new Date(base); d.setHours(12); d.setDate(d.getDate() + n); return dia(d); }
 export function sequencia() { let n = 0, i = st.dias[dia()] ? 0 : -1; while (st.dias[maisDias(i)]) { n++; i--; } return n; }
-export function semana() { const hoje = new Date(), seg = -((hoje.getDay() + 6) % 7); return [...'STQQSSD'].map((l, i) => ({ l, feito: !!st.dias[maisDias(seg + i)], hoje: seg + i === 0 })); }
+export function semana() { const hoje = new Date(), seg = -((hoje.getDay() + 6) % 7); return [...'STQQSSD'].map((l, i) => ({ l, d: maisDias(seg + i), feito: !!st.dias[maisDias(seg + i)], hoje: seg + i === 0 })); }
 export const proximaFase = () => { let n = 1; while (st.feitas[n]) n++; return n; };
 
 export const jogadasHoje = () => st.jogo.dia === dia() ? st.jogo.hoje : 0;

@@ -11,7 +11,7 @@ import * as py from './python.js';
 import { mascote } from './mascote.js';
 // Ninguém pode pôr o Passinho dentro de outra página para enganar os toques.
 if (self !== top) { document.body.textContent = 'Abra o Passinho direto no endereço dele.'; throw new Error('dentro de outra página'); }
-const VERSAO = '1.7.0';
+const VERSAO = '1.8.0';
 const $ = s => document.querySelector(s), app = $('#app'), folha = $('#folha');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rico = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -89,9 +89,29 @@ function hoje() {
   ${tem ? `<div class="sete" role="img" aria-label="${(n - 1) % 7} de 7 fases da semana">${[...Array(7)].map((_, i) => `<i class="${E().feitas[sem * 7 + i + 1] ? 'ok' : ''}"></i>`).join('')}</div>` : `<p>${ASSUNTOS[alvo].nome}</p>`}
   <div class="lin"><span class="tempo"><b>8</b> min</span><button class="btn curto" data-a="${tem ? 'jogar:' + n : 'treinar'}">${meio ? 'Continuar' : !tem && fez ? 'Treinar mais' : 'Começar'}</button></div></div></section>
   <div class="placar"><button data-a="revisar" ${rev ? '' : 'disabled'}><b>${rev}</b><span>para revisar</span></button><div><b>${seq}</b><span>${seq === 1 ? 'dia' : 'dias'} em seguida</span></div><div><b>${Object.keys(E().feitas).length}</b><span>fases feitas</span></div></div>
+  <button class="card progresso" data-a="progresso"><span class="lin"><b class="nome">Progresso</b>${I.seta}</span><span class="semana">${semana().map(d => `<span>${d.l}<i class="${d.feito ? 'ok' : ''} ${d.hoje ? 'agora' : ''}">${+d.d.slice(8)}</i></span>`).join('')}</span><span class="so-leitor">${semana().filter(d => d.feito).length} dias feitos nesta semana</span></button>
   ${mais ? `<div class="grupo">${mais}</div>` : ''}
   <h2 class="sec">Sua trilha</h2><div class="grupo">${n > 1 ? fase(n - 1, '#D6F3E6') : ''}${n < 28 ? fase(n + (tem ? 1 : 0), '#FFE1EC') : ''}</div></main>${nav()}</div>`,
-  { ir, data: tocarData, jogar: k => iniciar(+k), revisar, treinar, programinha: () => fazerPrograminha(pr), refazer: () => abrirPartida({ refaz: re.id, fila: [re.refazer] }), desafio: desafiar, quadro, fase: k => espiar(+k) });
+  { ir, data: tocarData, jogar: k => iniciar(+k), revisar, treinar, programinha: () => fazerPrograminha(pr), refazer: () => abrirPartida({ refaz: re.id, fila: [re.refazer] }), desafio: desafiar, quadro, progresso: () => progresso(), fase: k => espiar(+k) });
+}
+// Calendário: os dias feitos e o que ela fez em cada um. Só lê o que já está guardado.
+function feitoNoDia(d) {
+  const s = E(), h = s.hist[d], q = s.dias[d] || 0, sinal = '<path d="M4 12H7M17 12H20M7 7V17M17 7V17M7 12H17"/>', cod = '<path d="M8 7L3 12L8 17M16 7L21 12L16 17"/>', ic = x => svg(x, 'width="24" height="24"');
+  const l = [...Object.keys(s.feitas).filter(k => s.feitas[k].em === d).map(k => ['#D6F3E6', k, NOMES[k], `Fase ${k} da trilha`]), ...PROGRAMINHAS.filter(p => s.prontos[p.id]?.em === d).map(p => ['#FFF1D2', ic(cod), p.nome, 'Programinha pronto'])];
+  if (h?.[1]) l.push(['#EAE5FF', ic(sinal), `${h[1]} ${h[1] === 1 ? 'exercício' : 'exercícios'}`, `${h[0]} sem ajuda`]);
+  if (q > l.length || !l.length) l.push(['#FFE1EC', I.certo.replace('<svg', '<svg width="24" height="24"'), q === 1 ? '1 estudo terminado' : `${q} estudos terminados`, 'Fases, treinos e revisões']);
+  return l.map(([c, i, t, x]) => `<div class="item"><div class="sel" style="background:${c}">${i}</div><div><b>${t}</b><span class="det">${x}</span></div></div>`).join('');
+}
+function progresso(mes = dia().slice(0, 7), sel, foco = true) {
+  const s = E(), feitos = Object.keys(s.dias).filter(d => s.dias[d]).sort(), hj = dia(), [ano, m] = mes.split('-').map(Number), prim = new Date(ano, m - 1, 1, 12), nome = prim.toLocaleDateString('pt-BR', { month: 'long' }), outro = n => dia(new Date(ano, m - 1 + n, 1, 12)).slice(0, 7);
+  const doMes = feitos.filter(d => d.startsWith(mes)), ha = feitos[0]?.slice(0, 7) < mes, vai = mes < hj.slice(0, 7); sel = doMes.includes(sel) ? sel : doMes.at(-1);
+  const cel = [...Array((prim.getDay() + 6) % 7).fill('<span></span>'), ...Array.from({ length: new Date(ano, m, 0).getDate() }, (_, i) => { const d = `${mes}-${String(i + 1).padStart(2, '0')}`, ok = doMes.includes(d), c = `${ok ? 'ok' : ''} ${d === hj ? 'agora' : ''}`; return ok ? `<button data-a="dia:${d}" aria-pressed="${d === sel}" aria-label="${i + 1} de ${nome}, feito"><i class="${c}">${i + 1}</i></button>` : `<span><i class="${c}">${i + 1}</i></span>`; })].join('');
+  const vira = (n, pode, d, r) => `<button class="vira" data-a="mes:${outro(n)}" aria-label="${r}" ${pode ? '' : 'disabled'}>${svg(d, 'width="22" height="22"')}</button>`;
+  pintar(`<div class="tela f2"><main class="rola"><div class="barra"><button class="fecha" data-a="ir:hoje" aria-label="Voltar">${svg('<path d="M15 5L8 12L15 19"/>', 'width="22" height="22"')}</button><h1 class="tit" tabindex="-1">Progresso</h1></div>
+  <section class="card pilha"><div class="lin">${vira(-1, ha, '<path d="M15 5L8 12L15 19"/>', 'Mês anterior')}<div class="mes"><h2 class="sec">${nome[0].toUpperCase() + nome.slice(1)} de ${ano}</h2><span class="det">${doMes.length ? doMes.length + (doMes.length === 1 ? ' dia feito' : ' dias feitos') : 'Nenhum dia feito ainda'}</span></div>${vira(1, vai, '<path d="M9 5L16 12L9 19"/>', 'Próximo mês')}</div>
+  <div class="mesada"><div class="letras" aria-hidden="true">${[...'STQQSSD'].map(l => `<span>${l}</span>`).join('')}</div><div class="calendario">${cel}</div></div></section>
+  ${sel ? `<h2 class="sec">${sel === hj ? 'Hoje' : new Date(sel + 'T12:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</h2><div class="grupo">${feitoNoDia(sel)}</div>` : `<p class="dica">Os dias em que você estudar ficam pintados aqui.</p>`}
+  ${met.foco() ? '<button class="btn claro" data-a="quadro">Como estou</button>' : ''}</main>${nav()}</div>`, { ir, quadro, mes: x => progresso(x, '', false), dia: d => { const r = $('main.rola').scrollTop; progresso(mes, d, false); $('main.rola').scrollTop = r; $(`[data-a="dia:${d}"]`)?.focus({ preventScroll: true }); } }, foco);
 }
 // Faço sozinha, faço com ajuda e ainda não, comparado com a semana anterior.
 function quadro() {
